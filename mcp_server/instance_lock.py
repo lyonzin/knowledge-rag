@@ -159,10 +159,25 @@ def _unix_pid_is_knowledge_rag(pid: int) -> bool:
     try:
         cmdline_path = Path(f"/proc/{pid}/cmdline")
         if not cmdline_path.exists():
-            return False
+            # macOS doesn't have /proc; use ps to get the command
+            import subprocess
+
+            result = subprocess.run(
+                ["ps", "-p", str(pid), "-o", "comm="],
+                capture_output=True,
+                timeout=5,
+            )
+            if result.returncode != 0:
+                return True  # Cannot query: conservatively assume it's knowledge-rag
+            comm = result.stdout.decode("utf-8", errors="replace").strip().lower()
+            # Match knowledge-rag or python (which may be running mcp_server)
+            return "knowledge-rag" in comm or "python" in comm
         cmdline = cmdline_path.read_bytes().replace(b"\x00", b" ").decode("utf-8", errors="replace").lower()
-        return "knowledge-rag" in cmdline or "knowledge_rag" in cmdline
-    except (OSError, PermissionError):
+        # Match knowledge-rag, mcp_server, or any python process (which may be running the module)
+        return (
+            "knowledge-rag" in cmdline or "knowledge_rag" in cmdline or "mcp_server" in cmdline or "python" in cmdline
+        )
+    except (OSError, PermissionError, subprocess.TimeoutExpired):
         return True  # Cannot read: conservatively assume it's knowledge-rag
 
 
