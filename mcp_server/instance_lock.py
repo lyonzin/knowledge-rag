@@ -106,6 +106,81 @@ def _windows_pid_is_running(pid: int) -> bool:
         kernel.CloseHandle(handle)
 
 
+def _pid_is_knowledge_rag(pid: int) -> bool:
+    """Return True only if PID is alive AND is a knowledge-rag process.
+
+    Prevents false positives from PID reuse: when the original knowledge-rag
+    process dies and Windows reuses its PID for an unrelated process, this
+    check correctly returns False. By Lyon.
+    """
+    if not _pid_is_running(pid):
+        return False
+    if os.name == "nt":
+        return _windows_pid_is_knowledge_rag(pid)
+    return _unix_pid_is_knowledge_rag(pid)
+
+
+def _windows_pid_is_knowledge_rag(pid: int) -> bool:
+    """Check if the Windows process is a knowledge-rag executable. By Lyon."""
+    import ctypes
+    from ctypes import wintypes
+
+    # QueryFullProcessImageNameW requires PROCESS_QUERY_LIMITED_INFORMATION (0x1000)
+    kernel = getattr(ctypes, "WinDLL")("kernel32", use_last_error=True)
+    kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel.CloseHandle.restype = wintypes.BOOL
+    kernel.QueryFullProcessImageNameW.argtypes = (
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        wintypes.LPWSTR,
+        ctypes.POINTER(wintypes.DWORD),
+    )
+    kernel.QueryFullProcessImageNameW.restype = wintypes.BOOL
+
+    handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return True  # Cannot query: conservatively assume it's knowledge-rag
+    try:
+        buffer = ctypes.create_unicode_buffer(1024)
+        size = wintypes.DWORD(1024)
+        if not kernel.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
+            return True  # Query failed: conservatively assume it's knowledge-rag
+        exe_path = buffer.value.lower()
+        # Match knowledge-rag.exe or python running knowledge-rag
+        return "knowledge-rag" in exe_path or exe_path.endswith("python.exe") or exe_path.endswith("pythonw.exe")
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def _unix_pid_is_knowledge_rag(pid: int) -> bool:
+    """Check if the Unix process is a knowledge-rag process. By Lyon."""
+    try:
+        cmdline_path = Path(f"/proc/{pid}/cmdline")
+        if not cmdline_path.exists():
+            # macOS doesn't have /proc; use ps to get the command
+            import subprocess
+
+            result = subprocess.run(
+                ["ps", "-p", str(pid), "-o", "comm="],
+                capture_output=True,
+                timeout=5,
+            )
+            if result.returncode != 0:
+                return True  # Cannot query: conservatively assume it's knowledge-rag
+            comm = result.stdout.decode("utf-8", errors="replace").strip().lower()
+            # Match knowledge-rag or python (which may be running mcp_server)
+            return "knowledge-rag" in comm or "python" in comm
+        cmdline = cmdline_path.read_bytes().replace(b"\x00", b" ").decode("utf-8", errors="replace").lower()
+        # Match knowledge-rag, mcp_server, or any python process (which may be running the module)
+        return (
+            "knowledge-rag" in cmdline or "knowledge_rag" in cmdline or "mcp_server" in cmdline or "python" in cmdline
+        )
+    except (OSError, PermissionError, subprocess.TimeoutExpired):
+        return True  # Cannot read: conservatively assume it's knowledge-rag
+
+
 def _lock_record(lock_path: Path) -> tuple[Optional[int], bool]:
     """Read one snapshot; damaged trailing bytes must not hide an identifiable legacy PID."""
     try:

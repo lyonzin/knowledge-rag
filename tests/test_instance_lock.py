@@ -239,3 +239,30 @@ def test_given_the_owner_exits_when_a_new_writer_lock_enters_then_it_owns_writes
         pass
 
     assert owns_writes is True
+
+
+# ---------------------------------------------------------------------------
+# PID reuse protection (GH #319)
+# ---------------------------------------------------------------------------
+
+
+def test_pid_is_knowledge_rag_returns_true_for_current_process():
+    """The current process is running this test via knowledge-rag or python."""
+    from mcp_server import instance_lock
+
+    assert instance_lock._pid_is_knowledge_rag(os.getpid()) is True
+
+
+def test_pid_is_knowledge_rag_returns_false_for_dead_pid():
+    """A non-existent PID is not knowledge-rag."""
+    from mcp_server import instance_lock
+
+    assert instance_lock._pid_is_knowledge_rag(99999999) is False
+
+
+def test_pid_is_knowledge_rag_returns_false_for_invalid_pid():
+    """Invalid PIDs (zero, negative) are not knowledge-rag."""
+    from mcp_server import instance_lock
+
+    assert instance_lock._pid_is_knowledge_rag(0) is False
+    assert instance_lock._pid_is_knowledge_rag(-1) is False
