@@ -287,7 +287,11 @@ def follower_refusal() -> str:
     from . import instance_lock
 
     pid = _owner_pid()
-    running = pid is not None and instance_lock._pid_is_running(pid)
+    # Use _pid_is_knowledge_rag to avoid false positives from PID reuse:
+    # when the original owner dies and Windows reuses its PID for an unrelated
+    # process, _pid_is_running would return True but _pid_is_knowledge_rag
+    # correctly returns False, allowing this session to take over.
+    running = pid is not None and instance_lock._pid_is_knowledge_rag(pid)
     message = _FOLLOWING.format(pid=pid) if running else _OWNER_LEAVING
     return json.dumps(
         {"status": ERROR, "message": message, "owner_pid": pid, "owner_running": running, "hint": HTTP_HINT}
