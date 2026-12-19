@@ -23,11 +23,25 @@ if hasattr(signal, "SIGBUS"):
     _SEGFAULT_CODES.add(-signal.SIGBUS)
 _HNSW_ERROR = "Error loading hnsw index"
 # Chroma 1.5.9, from a persisted segment opened in a fresh process. Unknown wording fails closed.
-_HNSW_ERRORS = {
-    _HNSW_ERROR,
+_SEGMENT_READER_PREFIX = (
     "Error executing plan: Error sending backfill request to compactor: "
-    f"Error constructing hnsw segment reader: Error creating hnsw segment reader: {_HNSW_ERROR}",
-}
+    "Error constructing hnsw segment reader: Error creating hnsw segment reader: "
+)
+# GH #330: a write cut short leaves index_metadata.pickle at EOF or NUL-filled and serde-pickle reports "eval error at
+# offset N" (byte stream) or "decoding error" (wrong structure). Only these details describe the bytes. An I/O failure
+# describes the environment and stays unverified, even when Chroma files it under "Error deserializing pickle file"
+# (a locked byte range, os error 33). Accepted only behind the prefix above: no bare form was ever observed.
+_PICKLE_DAMAGE = (
+    "Error deserializing pickle file: eval error at offset ",
+    "Error deserializing pickle file: decoding error: ",
+)
+
+
+def _is_damaged_segment(message: str) -> bool:
+    """Whether Chroma says the persisted HNSW segment cannot be decoded; any other wording fails closed. By Lyon."""
+    is_wrapped = message.startswith(_SEGMENT_READER_PREFIX)
+    detail = message.removeprefix(_SEGMENT_READER_PREFIX)
+    return detail == _HNSW_ERROR or (is_wrapped and detail.startswith(_PICKLE_DAMAGE))
 
 
 def _file_id(path: Path, kind: int) -> tuple[int, int] | None:
@@ -128,7 +142,7 @@ def _read_index(target: _Target) -> None:
             type(exc) is InternalError
             and exc.__cause__ is None
             and exc.__context__ is None
-            and str(exc) in _HNSW_ERRORS
+            and _is_damaged_segment(str(exc))
         ):
             print(_HNSW, flush=True)
             print(exc, file=sys.stderr)

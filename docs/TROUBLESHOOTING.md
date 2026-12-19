@@ -55,6 +55,8 @@ The server answers the MCP handshake before the index is ready. It checks Chroma
 
 If the log reports `ImportError` or `ModuleNotFoundError`, make sure the launcher and its dependencies are installed in the same virtual environment. The probe runs Python in isolated mode; it does not load dependencies provided only by `PYTHONPATH` or `pip install --user`. This error does not require an index rebuild.
 
+If the log reports `Error deserializing pickle file: eval error at offset ...` or `... decoding error: ...`, `index_metadata.pickle` in the HNSW segment is truncated, NUL-filled or malformed. Chroma writes that file in place, so a process stopped during a persist can leave it torn (GH #330). Three probes, five seconds apart, must all report this kind of damage before recovery moves the index aside as described above. An I/O error describes the environment, not the bytes. On Windows, Chroma 1.5.9 words these as `Error opening pickle file: ... (os error 32)` (file in use), `... (os error 5)` (access denied) and `Error deserializing pickle file: ... (os error 33)` (byte range locked by another program); other systems use other numbers. The index then stays in place, startup stops with `Could not verify collection`, and the next start probes it again once the program holding the file lets go. The server then rebuilds the index by embedding your documents again. The moved index keeps its vectors and metadata under `backups/auto-repair-*/chroma_db.hnsw/` until three newer auto-repair backups replace it; copy it elsewhere if you want to keep it.
+
 The same guarded behavior is available through either console script:
 
 ```bash
