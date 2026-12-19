@@ -678,22 +678,26 @@ jobs:
             --branch branch-1.json branch-2.json
 
   # ════════════════════════════════════════════════════════════════════════
-  # PILLARS 2 + 4: FULL TEST SUITE (3 OS x 3 Python)
+  # PILLARS 2 + 4: FULL TEST SUITE (3 OS x 4 Python + 2 arch cells)
   # ════════════════════════════════════════════════════════════════════════
 
   test:
     name: Test (Python ${{ matrix.python-version }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    # Pillar 4 (Versatility): 3 OS x 3 Python = 9 combos, all required.
-    # All cells were green for two consecutive Quality Gate cycles
-    # (Onda 3 + Onda 4) on macOS and Python 3.13 — promoted from
-    # experimental to required at v3.9.0.
+    # Pillar 4 (Versatility): 3 OS x 4 Python = 12 combos, plus Linux ARM64
+    # and macOS Intel on 3.13 = 14 cells, all required. Every label is a
+    # standard runner, free on public repos (scripts/check_runner_cost.py).
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: ubuntu-24.04-arm
+            python-version: "3.13"
+          - os: macos-15-intel
+            python-version: "3.13"
 
     steps:
       - uses: actions/checkout@v7
@@ -806,7 +810,7 @@ jobs:
       - mypy
       - interrogate
       - runner-cost
-      # Pillars 2 + 4 — full test suite, 3 OS x 3 Python
+      # Pillars 2 + 4 — full test suite, 14 OS x Python cells
       - test
     steps:
       - name: Aggregate results
@@ -838,7 +842,7 @@ jobs:
           echo "| 7 Quality | mypy strict | ${{ needs.mypy.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 7 Quality | Docstring coverage | ${{ needs.interrogate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 7 Quality | Runner cost guard | ${{ needs.runner-cost.result }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| 2+4 Stability/Versatility | Test matrix (3 OS x 3 Python) | ${{ needs.test.result }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| 2+4 Stability/Versatility | Test matrix (14 OS x Python cells) | ${{ needs.test.result }} |" >> "$GITHUB_STEP_SUMMARY"
           # Only `success` and `skipped` pass. `failure`, `cancelled` (which
           # includes a job killed by timeout-minutes) and anything else fail.
           # `skipped` happens only by design: on pull_request every job in
