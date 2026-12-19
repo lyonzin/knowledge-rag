@@ -293,7 +293,7 @@ server:
     burst: 10
   metrics:
     enabled: true
-    port: 9179                      # binds 0.0.0.0 with no auth: firewall it
+    port: 9179                      # binds server.host, no auth: firewall it if not loopback
   logging:
     format: "json"
 ```
@@ -560,7 +560,7 @@ Compliance: the project holds no LGPD, GDPR or HIPAA certification. Local indexi
 
 - **Bearer token:** compared in constant time (`hmac.compare_digest`). A missing or wrong token gets `401` with `WWW-Authenticate: Bearer realm="knowledge-rag"`. Health probes answer without it. stdio has no token: the client owns the process. There is no built-in TLS, so put a reverse proxy (Caddy, Nginx) in front of anything that leaves loopback.
 - **Rate limit:** one sliding window for the whole process, shared by every client: `requests_per_minute` plus `burst` (defaults 60 and 10) calls per 60 seconds. It is not per client.
-- **Metrics:** only with HTTP transports, on `server.metrics.port` (default 9179). The endpoint binds `0.0.0.0` with no authentication, so firewall it. It exposes per-tool calls, errors and durations plus FTS5 fast-path counters.
+- **Metrics:** only with HTTP transports, on `server.metrics.port` (default 9179). The endpoint binds `server.host` (default `127.0.0.1`) and has no authentication, so firewall it whenever `server.host` is not loopback. It exposes per-tool calls, errors and durations plus FTS5 fast-path counters.
 - **Paths:** the six tools that accept a path resolve it inside `documents_dir` and reject traversal, escaping symlinks, NUL bytes and NTFS alternate data streams (CWE-22, CWE-59).
 - **Fetched content:** `add_from_url` neutralizes known model control tokens and stores a provenance marker with the page. That limits prompt injection; it does not prevent it, so treat retrieved text as untrusted ([SECURITY.md](SECURITY.md)). The tool fetches whatever http(s) URL it receives, private network addresses included, and follows redirects; on a shared server, decide who may call it.
 - **Network use:** the first model download contacts Hugging Face; set `HF_HUB_OFFLINE=1` once the models are cached.

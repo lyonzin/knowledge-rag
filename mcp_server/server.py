@@ -6746,7 +6746,7 @@ def _serve(transport: str) -> None:
     if config.metrics_enabled and config.transport != "stdio":
         from .metrics import start_metrics_server
 
-        start_metrics_server(config.metrics_port)
+        start_metrics_server(config.metrics_port, config.server_host)
 
     if transport != "stdio":
         print(

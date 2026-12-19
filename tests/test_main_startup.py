@@ -146,7 +146,7 @@ def test_cli_transport_reaches_config_before_startup_components(monkeypatch, arg
 
     monkeypatch.setattr(server, "_open_orchestrator", open_orchestrator)
     monkeypatch.setattr(
-        metrics, "start_metrics_server", lambda port: observed.append(("metrics", server.config.transport))
+        metrics, "start_metrics_server", lambda port, host: observed.append(("metrics", server.config.transport))
     )
     monkeypatch.setattr(server, "_run_transport", lambda transport: observed.append(("transport", transport)))
     run_main()
