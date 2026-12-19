@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Every stdio session on one data directory can now use the index. The owner process also serves the 13 tools on a loopback-only Streamable HTTP endpoint (`127.0.0.1`, ephemeral port, random bearer token) and publishes it in `<data_dir>/owner-endpoint.json`, readable by the current user only (`0600`, or a single-user access list on Windows; without it the endpoint is not published); follower processes forward each tool call there with the MCP client and return the owner's answer, instead of refusing. One process still touches the index (#216, #330). Followers send only to `http://127.0.0.1:<port>/mcp`, and a call whose answer is lost after it reached the owner returns an error saying it may have run, never a take-over. A follower takes over when the owner is gone, refuses an owner of another version, and `KNOWLEDGE_RAG_FOLLOWER_MODE=refuse` restores the refusal. `reindex_documents` now waits up to 3 seconds for a watcher pass or document write before answering `already_running`. See "Multiple sessions and teams" in the README.
 
+**Changed:**
+
+- The Docker image runs as an unprivileged user (uid 10001) instead of root, and its base image is pinned by digest. On Linux, bind-mounted `documents` and `data` directories must be writable by uid 10001: `sudo chown -R 10001:10001 ~/knowledge-rag/documents ~/knowledge-rag/data`. A data directory written by an earlier image is owned by root and needs the same `chown` once, and a `knowledge-rag-models` volume created by an earlier image needs `docker volume rm knowledge-rag-models` (the models download again). `docker run --user 0` keeps the old behavior.
+
 **Fixed:**
 
 - Installing on an Intel Mac no longer builds PyMuPDF from source. PyMuPDF 2.0 (2026-10-19) stopped publishing macOS x86_64 wheels, so pip downloaded each 89 MB source release and spent about 8 minutes preparing it before trying the previous one. Intel Macs now install PyMuPDF 1.x (1.28.2 today), which has a wheel. Every other platform still gets 2.x, and PDF text extraction is the same on both.
