@@ -45,7 +45,7 @@ Put files in `~/knowledge-rag/documents/` and ask your agent to search them. The
 
 <p align="center">
   <a href="https://www.star-history.com/?repos=lyonzin%2Fknowledge-rag&type=date&legend=top-left">
-    <img alt="Line chart of knowledge-rag GitHub stars over time" src="./docs/star-history.svg" width="720" />
+    <img alt="Line chart of knowledge-rag GitHub stars over time" src="https://raw.githubusercontent.com/lyonzin/knowledge-rag/star-history/star-history.svg" width="720" />
   </a>
 </p>
 
