@@ -111,18 +111,18 @@ def write_endpoint(endpoint: Endpoint, path: Path) -> None:
 
 def _restrict_to_owner(path: Path) -> None:
     """On Windows, replace the file's DACL by one entry: full control for the current user. By Lyon."""
-    if sys.platform != "win32":
-        return
-    user = f"{os.environ['USERDOMAIN']}\\{os.environ['USERNAME']}"
-    icacls = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "icacls.exe")
-    # capture_output keeps icacls off stdout, the stdio MCP stream; check=True fails closed.
-    subprocess.run(
-        [icacls, str(path), "/inheritance:r", "/grant:r", f"{user}:F"],
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        check=True,
-        timeout=ACL_TIMEOUT_SECONDS,
-    )
+    # A platform `if` (not an early return) so mypy on POSIX skips the block instead of flagging it.
+    if sys.platform == "win32":
+        user = f"{os.environ['USERDOMAIN']}\\{os.environ['USERNAME']}"
+        icacls = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "icacls.exe")
+        # capture_output keeps icacls off stdout, the stdio MCP stream; check=True fails closed.
+        subprocess.run(
+            [icacls, str(path), "/inheritance:r", "/grant:r", f"{user}:F"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=True,
+            timeout=ACL_TIMEOUT_SECONDS,
+        )
 
 
 def read_endpoint(path: Path) -> Optional[Endpoint]:
