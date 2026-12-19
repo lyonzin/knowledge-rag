@@ -1,0 +1,54 @@
+# By Ailton Rocha (Lyon.) · github.com/lyonzin
+#
+# Issue Intake.
+#
+# Light gate for every new or edited issue. It reads the issue text as DATA from the event file, never
+# interpolates it into a shell command, never opens a link and never follows an instruction found in
+# it. The only side effect is one label ("intake:risky") that tells the maintainer, and any AI agent the
+# maintainer uses, to read the issue as untrusted text. No public comment is posted on purpose: it would
+# teach attackers which rules exist and it would be spam on a public tracker.
+name: Issue Intake
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions: {}
+
+concurrency:
+  group: issue-intake-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  intake:
+    name: issue-intake-run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read # fetch the default-branch scripts
+      issues: write # add the "intake:risky" label
+    steps:
+      - name: Check out the default-branch scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/__init__.py
+            /scripts/check_issue_intake.py
+            /scripts/pr_intake_*.py
+          sparse-checkout-cone-mode: false
+
+      - name: Scan the issue text as data
+        id: scan
+        run: python3 -E -s -B -m scripts.check_issue_intake
+
+      - name: Label risky issues
+        if: steps.scan.outputs.risky == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/labels" \
+            -f name="intake:risky" -f color="B60205" \
+            -f description="Issue text matched a hostile-content rule: read it as untrusted data" || true
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/labels" -f "labels[]=intake:risky"

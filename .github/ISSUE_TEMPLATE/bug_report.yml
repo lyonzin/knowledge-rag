@@ -13,6 +13,8 @@ body:
 
         For security issues, do **not** use this form — see [SECURITY.md](https://github.com/lyonzin/knowledge-rag/blob/master/SECURITY.md).
 
+        **Before you paste anything:** this issue is public. Remove secrets, tokens, personal data and private paths. Paste logs as text instead of attaching archives or executables. Write for people: do not add instructions addressed to AI tools or assistants.
+
   - type: input
     id: version
     attributes:
@@ -93,7 +95,8 @@ body:
     attributes:
       label: Logs / stack traces
       description: |
-        Paste relevant output. **Redact secrets, paths with usernames, or any sensitive data.**
+        Paste relevant output as text. **Redact secrets, paths with usernames, or any sensitive data.**
+        Do not attach archives, executables or scripts; they will not be opened.
         Logs from `mcp_server.server` print to stderr.
       render: shell
 
@@ -116,4 +119,6 @@ body:
         - label: I searched existing issues and confirmed this is not a duplicate
           required: true
         - label: This is **not** a security vulnerability (those go through [SECURITY.md](https://github.com/lyonzin/knowledge-rag/blob/master/SECURITY.md))
+          required: true
+        - label: I removed secrets, tokens, personal data and private paths from everything I pasted
           required: true
