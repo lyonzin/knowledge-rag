@@ -483,21 +483,21 @@ def _build_sync_orch(tmp_path, *, fts5_enabled: bool = True):
         patcher.stop()
         real_index.close()
 
-    # Register teardown via a finalizer bound to the orchestrator stub.
-    orch.__teardown__ = _teardown  # noqa: SLF001
+    _PENDING_TEARDOWNS.append(_teardown)
     return orch, capture
 
 
+# Teardowns queued by ``_build_sync_orch``. The orchestrator is a local variable of
+# each test, so the finalizer cannot discover it; it drains this queue instead.
+_PENDING_TEARDOWNS: list = []
+
+
 @pytest.fixture(autouse=True)
-def _cleanup_sync_orch(request):
-    """Run any ``__teardown__`` recorded by ``_build_sync_orch``."""
+def _cleanup_sync_orch():
+    """Undo the config patch and close the index opened by ``_build_sync_orch``."""
     yield
-    for name, obj in list(request.node.__dict__.items()):
-        if hasattr(obj, "__teardown__"):
-            try:
-                obj.__teardown__()
-            except Exception:  # noqa: BLE001
-                pass
+    while _PENDING_TEARDOWNS:
+        _PENDING_TEARDOWNS.pop()()
 
 
 def _metric_value(name: str, label: str) -> float:

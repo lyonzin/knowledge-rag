@@ -107,6 +107,8 @@ class TestBM25StaleChunkIdSkipped:
         # no embedding model, no filesystem touched. Only the attributes the
         # query() pipeline reads are populated.
         o = KnowledgeOrchestrator.__new__(KnowledgeOrchestrator)
+        # Pin the hybrid path: the FTS5 fast path reads attributes __init__ would set.
+        monkeypatch.setattr("mcp_server.server.config.fts5_enabled", False)
 
         o.collection = MagicMock()
         # Semantic search returns no hits — forces BM25-only path through
