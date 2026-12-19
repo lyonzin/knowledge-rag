@@ -96,6 +96,17 @@ jobs:
           #   CVE-2026-45829/45830/45831/45833 (chromadb 1.5.9): no fix
           #     available as of 2026-09. 1.5.9 is latest. Remove when patched.
           ignore_args="--ignore-vuln CVE-2026-45829 --ignore-vuln CVE-2026-45830 --ignore-vuln CVE-2026-45831 --ignore-vuln CVE-2026-45833"
+          #   PYSEC-2026-4403/4404/4405/4406 (orjson 3.13.0, transitive via
+          #     chromadb): no release with a fix as of 2026-12-19. chromadb calls
+          #     orjson only in its HTTP client/server; knowledge-rag uses the
+          #     embedded PersistentClient, which made zero orjson calls in a
+          #     trapped add/update/query/delete/count run. Expires 2027-01-31:
+          #     after that date this job fails until someone re-checks.
+          if [[ "$(date -u +%F)" > "2027-01-31" ]]; then
+            echo "::error::orjson advisory exceptions expired on 2027-01-31; re-check PyPI for a fixed orjson and update or remove them"
+            exit 1
+          fi
+          ignore_args="${ignore_args} --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406"
           if [ -n "${IGNORE_AUDIT_IDS:-}" ]; then
             for id in ${IGNORE_AUDIT_IDS}; do
               ignore_args="${ignore_args} --ignore-vuln ${id}"
