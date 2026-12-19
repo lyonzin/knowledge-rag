@@ -139,12 +139,13 @@ def test_given_an_existing_0644_sidecar_when_reopened_then_the_flock_still_exclu
     path.touch(mode=0o644)
     original = os.open
 
-    def peer_open(filename, flags, *args):
+    # **kwargs: tmp_path cleanup (shutil.rmtree) may still run under this patch and passes dir_fd.
+    def peer_open(filename, flags, *args, **kwargs):
         if not writable and filename == path and flags & os.O_RDWR:
             raise PermissionError(errno.EACCES, "another UID owns this sidecar")
         if filename == path and not writable:
             assert not flags & os.O_CREAT
-        return original(filename, flags, *args)
+        return original(filename, flags, *args, **kwargs)
 
     monkeypatch.setattr(os, "open", peer_open)
     fd = instance_lock._lock_sidecar(path)
