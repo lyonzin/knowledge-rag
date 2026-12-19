@@ -11,6 +11,7 @@ jobs:
   test:
     name: Pre-release Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
@@ -39,6 +40,7 @@ jobs:
     name: Build Distribution
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -56,6 +58,7 @@ jobs:
     name: Publish to PyPI
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: release
     permissions:
       id-token: write
@@ -70,6 +73,7 @@ jobs:
     name: Publish to NPM
     needs: publish-pypi
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: release
     permissions:
       contents: read
@@ -104,6 +108,7 @@ jobs:
     name: Push Docker Image
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -152,6 +157,7 @@ jobs:
     name: Yank Superseded Version
     needs: [publish-pypi, publish-npm, publish-docker]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: ${{ github.event_name == 'release' && github.event.release.body != '' }}
     steps:
       - name: Parse YANKS marker from release body

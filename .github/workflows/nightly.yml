@@ -29,6 +29,7 @@ jobs:
   chaos:
     name: "Nightly — Chaos suite"
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -80,6 +81,7 @@ jobs:
   determinism:
     name: "Nightly — Determinism (full suite x3)"
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -142,6 +144,7 @@ jobs:
   open-issue-on-failure:
     name: "Auto-issue on nightly failure"
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     if: failure()
     needs: [chaos, soak, determinism]
     steps:

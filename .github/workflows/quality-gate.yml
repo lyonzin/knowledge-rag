@@ -451,6 +451,20 @@ jobs:
             echo '```' >> $GITHUB_STEP_SUMMARY
           fi
 
+  runner-cost:
+    name: "Pillar 7 — Runner cost guard"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - name: Free standard runners only, timeout-minutes on every job
+        shell: bash
+        run: python scripts/check_runner_cost.py
+
   pr-size:
     name: "Pillar 7 — PR size guard"
     runs-on: ubuntu-latest
@@ -785,6 +799,7 @@ jobs:
       # Pillar 7 — Quality (blocking)
       - mypy
       - interrogate
+      - runner-cost
       # Pillars 2 + 4 — full test suite, 3 OS x 3 Python
       - test
     steps:
@@ -816,6 +831,7 @@ jobs:
           echo "| 6 Versioning | Backwards-compat | ${{ needs.backwards-compat.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 7 Quality | mypy strict | ${{ needs.mypy.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 7 Quality | Docstring coverage | ${{ needs.interrogate.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 7 Quality | Runner cost guard | ${{ needs.runner-cost.result }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| 2+4 Stability/Versatility | Test matrix (3 OS x 3 Python) | ${{ needs.test.result }} |" >> "$GITHUB_STEP_SUMMARY"
           # Only `success` and `skipped` pass. `failure`, `cancelled` (which
           # includes a job killed by timeout-minutes) and anything else fail.
