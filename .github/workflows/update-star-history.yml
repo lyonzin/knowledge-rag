@@ -1,13 +1,15 @@
 name: Update Star History Chart
 
+# The chart lives on its own orphan branch `star-history` (one commit, force-pushed),
+# so the bot never pushes to the protected default branch and needs no PAT.
+
 on:
   schedule:
     # Daily at 06:00 UTC (03:00 BRT)
     - cron: '0 6 * * *'
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: star-history-update
@@ -16,11 +18,14 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the star-history branch
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          token: ${{ secrets.STAR_HISTORY_TOKEN }}
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -32,18 +37,21 @@ jobs:
 
       - name: Generate SVG
         env:
-          GH_TOKEN: ${{ secrets.STAR_HISTORY_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           STAR_HISTORY_REPO: ${{ github.repository }}
+          STAR_HISTORY_OUT: ${{ runner.temp }}/star-history.svg
         run: python .github/scripts/generate_star_history.py
 
-      - name: Commit and push if changed
+      - name: Publish to the star-history branch
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name  "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/star-history.svg
-          if git diff --staged --quiet; then
-            echo "No changes to commit."
-          else
-            git commit -m "chore(docs): update star history chart"
-            git push
-          fi
+          out="$RUNNER_TEMP/star-history-branch"
+          rm -rf "$out" && mkdir -p "$out" && cd "$out"
+          git init -q -b star-history
+          cp "$RUNNER_TEMP/star-history.svg" star-history.svg
+          git add star-history.svg
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "chore(docs): update star history chart"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" star-history
