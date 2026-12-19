@@ -1,0 +1,118 @@
+# By Ailton Rocha (Lyon.) · github.com/lyonzin
+#
+# PR Intake gate.
+#
+# Trust model
+#   - Trigger is pull_request_target: the workflow file and the scripts come from the BASE branch,
+#     so a pull request cannot edit or delete this gate.
+#   - The job holds a write token, therefore it MUST NEVER check out, import, install or execute
+#     pull request code. Contributor content is read as DATA through the REST API
+#     (scripts/check_pr_intake.py, stdlib only, GET only, host allowlist).
+#   - The verdict is published as the commit status "PR Intake" on the head SHA. A status named like a
+#     check must pass together with that check (docs: troubleshooting required status checks, fetched
+#     2026-12-19), so a check named "PR Intake" defined by the PR cannot mask a failing status.
+#   - Third-party reviewers (Greptile, CodeRabbit, Snyk and others) are never inputs to the verdict.
+#
+# Requirements that live in repository settings, not in this file
+#   - Settings > Actions > Policies: allow pull_request_target for this workflow path only
+#     (pull_request_target is blocked by default in public repositories since 2026-12-02; creating the
+#     policy on a user-owned repository is UNVERIFIED).
+#   - Ruleset on the default branch: require the status "PR Intake".
+#   - Settings > Actions > General > Fork pull request workflows: require approval for all external
+#     contributors, so PR-defined workflows start only after the maintainer read this report.
+name: PR Intake
+
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] intended: base-branch logic, no PR code (see header)
+    types: [opened, reopened, synchronize, edited, ready_for_review, labeled, unlabeled]
+
+permissions: {}
+
+# Label events get their own group and are never cancelled: an "edited" run must not kill the waiver run.
+concurrency:
+  group: >-
+    ${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled')
+    && format('pr-intake-label-{0}', github.event.pull_request.number)
+    || format('pr-intake-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
+
+jobs:
+  intake:
+    # Different from the status context on purpose: the required context is the status, not this job.
+    name: intake-run
+    # Labels other than the waiver label do not need a new run.
+    if: >-
+      github.event.action != 'labeled' && github.event.action != 'unlabeled'
+      || github.event.label.name == 'intake-ok'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # fetch the base-branch scripts
+      pull-requests: write # sticky comment and cosmetic removal of the waiver label
+      statuses: write # publish the "PR Intake" commit status
+    steps:
+      - name: Check out the base-branch scripts (never the PR head)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/__init__.py
+            /scripts/check_pr_intake.py
+            /scripts/pr_intake_*.py
+          sparse-checkout-cone-mode: false
+
+      - name: Void the waiver label when a new commit arrives (cosmetic, the verdict does not depend on it)
+        if: github.event.action == 'synchronize'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/intake-ok" || true
+
+      - name: Analyse the diff as data
+        id: intake
+        # A step timeout marks the step failed, not the job cancelled (actions/runner StepsRunner.cs), so the
+        # publish step below still runs under !cancelled() and posts the failure fallback.
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -E -s -B -m scripts.check_pr_intake
+
+      - name: Publish the verdict as a commit status
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ steps.intake.outputs.state }}
+          DESCRIPTION: ${{ steps.intake.outputs.description }}
+          HEAD_SHA: ${{ steps.intake.outputs.head_sha || github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "unexpected head sha"; exit 1; }
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f state="${STATE:-failure}" \
+            -f context="PR Intake" \
+            -f description="${DESCRIPTION:-intake did not finish; see the run log}" \
+            -f target_url="$RUN_URL"
+
+      # No state means the analysis crashed or timed out: replace any older verdict so a stale CLEAN never stays up.
+      - name: Update the sticky comment
+        if: ${{ !cancelled() && (steps.intake.outputs.has_comment == 'true' || steps.intake.outputs.state == '') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HAS_COMMENT: ${{ steps.intake.outputs.has_comment }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          marker='<!-- pr-intake:v1 -->'
+          if [ "$HAS_COMMENT" != "true" ]; then
+            printf '%s\n### PR Intake: FAILED\nThe intake did not finish, so earlier results no longer apply. See %s\n' \
+              "$marker" "$RUN_URL" > "$RUNNER_TEMP/intake.md"
+          fi
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))] | last | .id // empty" \
+            | tail -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/intake.md"
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@"$RUNNER_TEMP/intake.md"
+          fi
