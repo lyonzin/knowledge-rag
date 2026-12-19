@@ -23,6 +23,7 @@ from __future__ import annotations
 import codecs
 import os
 import signal
+import subprocess
 import threading
 import time
 from contextlib import ExitStack, contextmanager
@@ -160,8 +161,6 @@ def _unix_pid_is_knowledge_rag(pid: int) -> bool:
         cmdline_path = Path(f"/proc/{pid}/cmdline")
         if not cmdline_path.exists():
             # macOS doesn't have /proc; use ps to get the command
-            import subprocess
-
             result = subprocess.run(
                 ["ps", "-p", str(pid), "-o", "comm="],
                 capture_output=True,

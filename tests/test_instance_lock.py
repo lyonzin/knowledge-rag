@@ -266,3 +266,20 @@ def test_pid_is_knowledge_rag_returns_false_for_invalid_pid():
 
     assert instance_lock._pid_is_knowledge_rag(0) is False
     assert instance_lock._pid_is_knowledge_rag(-1) is False
+
+
+@pytest.mark.parametrize("error", [PermissionError("denied"), ProcessLookupError("gone"), OSError("io")])
+def test_given_unreadable_proc_entry_when_inspecting_unix_pid_then_assumes_knowledge_rag(monkeypatch, error):
+    """An OS error before the macOS branch must hit the conservative fallback, not UnboundLocalError."""
+    from mcp_server import instance_lock
+
+    class UnreadableProcPath:
+        def __init__(self, *_args: object) -> None:
+            pass
+
+        def exists(self) -> bool:
+            raise error
+
+    monkeypatch.setattr(instance_lock, "Path", UnreadableProcPath)
+
+    assert instance_lock._unix_pid_is_knowledge_rag(4242) is True

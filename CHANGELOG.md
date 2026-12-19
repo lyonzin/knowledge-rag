@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Fixed:**
 
 - Follower sessions no longer refuse to take over when the owner's PID is reused by an unrelated process. When the original `knowledge-rag` owner dies and the OS reuses its PID for another process (common on Windows), `follower_refusal()` now correctly detects that the new process is not `knowledge-rag` and allows the follower to take over ownership. Before, `_pid_is_running()` only checked if the PID existed, so PID reuse caused followers to report `owner_running: true` forever even though the owner was gone. The new `_pid_is_knowledge_rag()` checks the executable path on Windows (`QueryFullProcessImageNameW`) and `/proc/{pid}/cmdline` on Unix (#326).
+- On Linux and macOS, an owner PID whose `/proc` entry cannot be read (permission denied, or the process exiting mid-check) no longer crashes the follower with `UnboundLocalError`. `_unix_pid_is_knowledge_rag()` imported `subprocess` inside a branch, so its own `except` clause failed on that name; it now falls back to the conservative "assume it is `knowledge-rag`" answer as intended.
 
 ---
 
