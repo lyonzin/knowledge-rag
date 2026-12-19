@@ -271,6 +271,42 @@ def test_given_a_probe_of_an_earlier_owner_inside_the_index_when_a_new_owner_sta
     )
 
 
+FORWARD = {"KNOWLEDGE_RAG_FOLLOWER_MODE": "forward"}
+
+
+def test_given_forwarding_when_a_follower_reads_and_writes_then_the_owner_answers_and_alone_touches_the_index(
+    start_server, data_dir
+):
+    owner = start_server(**FORWARD)
+    follower = start_server(**FORWARD)
+    owner.call_when_ready("search_knowledge", SEARCH)
+
+    found = follower.call("search_knowledge", SEARCH)
+    written = follower.call("add_document", ADD)
+
+    touched = sorted({pid for pid, _entry in _log_entries(data_dir)})
+    assert (found["status"], written["status"], touched) == ("success", "success", [owner.pid])
+
+
+def test_given_forwarding_when_the_owner_is_killed_then_the_follower_takes_over_and_publishes_its_endpoint(
+    start_server, data_dir
+):
+    owner = start_server(**FORWARD)
+    follower = start_server(**FORWARD)
+    owner.call_when_ready("search_knowledge", SEARCH)
+    owner.process.kill()
+    owner.process.wait(timeout=EXIT_TIMEOUT_SECONDS)
+
+    served = follower.call_when_ready("search_knowledge", SEARCH)
+
+    published = json.loads((data_dir / "owner-endpoint.json").read_text(encoding="utf-8"))
+    assert (served["status"], _writers_of(data_dir, OPEN_ENTRY), published["pid"]) == (
+        "success",
+        [owner.pid, follower.pid],
+        follower.pid,
+    )
+
+
 def test_given_an_owner_using_the_index_when_a_probe_starts_late_then_it_exits_busy_and_never_touches_it(
     start_server, start_probe, data_dir
 ):

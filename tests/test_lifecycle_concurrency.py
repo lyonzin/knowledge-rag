@@ -1,6 +1,7 @@
 """Atomic staging, bounded background work, and watcher wakeup regression tests."""
 
 import threading
+import time
 from concurrent.futures import Future
 from unittest.mock import Mock
 
@@ -153,6 +154,7 @@ def test_reindex_reports_already_running_while_the_index_lock_is_held(isolated_o
     """
     orch = isolated_orchestrator
     held, release = threading.Event(), threading.Event()
+    monkeypatch.setattr(server, "REINDEX_LOCK_WAIT_SECONDS", 0.1)
 
     def watcher_pass():
         with orch._index_lock:
@@ -174,6 +176,29 @@ def test_reindex_reports_already_running_while_the_index_lock_is_held(isolated_o
     assert spawned.called == (status == "started")
     if status == "already_running":
         assert orch._reindex_progress == {"active": False}
+
+
+def test_given_a_short_watcher_pass_when_a_reindex_is_requested_then_it_waits_for_the_lock_and_starts(
+    isolated_orchestrator, monkeypatch
+):
+    orch = isolated_orchestrator
+    held = threading.Event()
+
+    def short_pass():
+        with orch._index_lock:
+            held.set()
+            time.sleep(0.2)
+
+    holder = threading.Thread(target=short_pass)
+    holder.start()
+    assert held.wait(5)
+    monkeypatch.setattr(server.threading, "Thread", Mock())
+    try:
+        result = orch.start_reindex_background("incremental")
+    finally:
+        holder.join(5)
+
+    assert result["status"] == "started"
 
 
 def test_public_smart_reindex_routes_force_true(isolated_orchestrator, monkeypatch):
