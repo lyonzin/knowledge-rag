@@ -685,9 +685,6 @@ jobs:
     name: Test (Python ${{ matrix.python-version }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    permissions:
-      contents: read
-      id-token: write  # Codecov OIDC upload (ubuntu-latest / 3.12 cell only)
     # Pillar 4 (Versatility): 3 OS x 3 Python = 9 combos, all required.
     # All cells were green for two consecutive Quality Gate cycles
     # (Onda 3 + Onda 4) on macOS and Python 3.13 — promoted from
@@ -700,6 +697,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Full history only where diff-cover needs origin/<base> (the string
+          # '0' is truthy in expressions; the number 0 would not be).
+          fetch-depth: ${{ (github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest') && '0' || '1' }}
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
@@ -752,16 +753,21 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Upload coverage
-        if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
-        # Advisory: an OIDC or Codecov outage must not fail a green test run
-        # (fail_ci_if_error does not cover the OIDC token step).
-        continue-on-error: true
-        uses: codecov/codecov-action@v7
-        with:
-          files: coverage.xml
-          use_oidc: true
-          fail_ci_if_error: false
+      - name: Patch coverage >= 70% (diff-cover)
+        # Lines this PR adds or changes in mcp_server/ must be >= 70% covered.
+        # Checked locally from coverage.xml, so no third-party upload or
+        # token can make it pass silently. One cell is enough: coverage is
+        # the same suite on every cell.
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          pip install "diff-cover>=12,<13"
+          status=0
+          diff-cover coverage.xml --compare-branch="origin/${BASE_REF}" --fail-under=70 --format markdown:diff-cover.md || status=$?
+          cat diff-cover.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
   # ════════════════════════════════════════════════════════════════════════
   # SUMMARY

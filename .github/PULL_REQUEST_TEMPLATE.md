@@ -53,7 +53,7 @@ Closes #
 
 - [ ] All existing tests pass on Linux, Windows and macOS × Python 3.11/3.12/3.13
 - [ ] New behavior has regression tests; concurrency tests use explicit synchronization and bounded waits
-- [ ] Coverage does not regress (codecov gate)
+- [ ] New or changed lines in `mcp_server/` are at least 70% covered (diff-cover gate in the test matrix)
 - [ ] No tests were skipped, deleted, or marked `xfail` to make the PR pass
 
 ### 3. Memory leak

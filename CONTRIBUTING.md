@@ -50,7 +50,7 @@ Every PR is automatically evaluated against seven pillars. All must pass before 
 | # | Pillar | What it covers | Tools |
 |---|---|---|---|
 | 1 | **Security** | SAST, secrets, dependency CVEs, supply chain | bandit, semgrep, gitleaks, pip-audit, Snyk, CodeQL, Socket |
-| 2 | **Stability** | Test determinism, coverage trend, flake detection | pytest-rerunfailures, codecov trend gate, test count guard |
+| 2 | **Stability** | Test determinism, coverage trend, flake detection | pytest-rerunfailures, diff-cover patch gate (70%), 80% coverage floor, test count guard |
 | 3 | **Memory Leak** | RSS growth under load, leak isolation | pytest-memray, baseline tests, nightly soak (1h continuous) |
 | 4 | **Versatility** | OS × Python matrix, format matrix, locale matrix, preset matrix | matrix CI on Linux/Windows/macOS × 3.11/3.12/3.13 |
 | 5 | **Scalability** | Performance regression, concurrent load | bench suite (MRR@5, p50/p95/p99 latency, throughput), perf gate at 10% regression |
