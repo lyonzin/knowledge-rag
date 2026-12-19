@@ -19,6 +19,8 @@ from mcp_server import server as srv
 from mcp_server.ingestion import DocumentParser
 from mcp_server.server import BM25Index, KnowledgeOrchestrator, QueryCache
 
+# Pinned on purpose: both are locals inside query(), so a change to either must
+# fail here and be reviewed as a ranking change, not slip through.
 RRF_K = 60  # the constant query() fuses with
 ABSENT_RANK = 1000  # rank query() assigns to a channel that missed the chunk
 
@@ -250,6 +252,7 @@ class TestGoldenSetRanking:
         self, isolated_orchestrator, monkeypatch
     ):
         orch = isolated_orchestrator
+        monkeypatch.setattr(srv.config, "fts5_enabled", False)
         monkeypatch.setattr(srv.config, "reranker_enabled", False)
         monkeypatch.setattr(srv.config, "embedding_dim", _GOLDEN_DIM)
         embedder = _BagOfWordsEmbeddings()

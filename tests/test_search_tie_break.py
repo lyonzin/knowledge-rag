@@ -45,7 +45,10 @@ def _tie_order_under_seed(seed: str) -> List[str]:
         "import json, sys; sys.path.insert(0, 'tests'); "
         "import test_search_tie_break as t; print(json.dumps(t.compute_tie_order()))"
     )
-    env = {**os.environ, "PYTHONHASHSEED": seed}
+    # Minimal env: a developer's KNOWLEDGE_RAG_* variables must not reach the child.
+    inherited = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "PYTHONPATH")
+    env = {name: os.environ[name] for name in inherited if name in os.environ}
+    env["PYTHONHASHSEED"] = seed
     completed = subprocess.run(
         [sys.executable, "-c", script],
         cwd=REPO_ROOT,
