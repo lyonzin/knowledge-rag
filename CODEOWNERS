@@ -1,8 +1,8 @@
 # CODEOWNERS — knowledge-rag
 #
 # Anyone listed here is automatically requested for review on PRs that touch
-# the matching paths. With branch protection requiring code-owner review,
-# nothing in this file can be merged without an approval from @lyonzin.
+# the matching paths. Whether their approval is mandatory is decided by the
+# repository ruleset on `master`, not by this file.
 #
 # Syntax: https://docs.github.com/en/repositories/managing-your-repositories-settings-and-features/customizing-your-repository/about-code-owners
 
