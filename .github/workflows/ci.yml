@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# Cancel a PR's earlier lint run when a new push lands; master runs finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # The test matrix lives in quality-gate.yml, so the required
 # "Quality Gate Summary" check fails when any test cell fails (#269).
 jobs:
