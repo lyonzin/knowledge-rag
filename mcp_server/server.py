@@ -63,7 +63,7 @@ from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
 # Local imports
-from . import __version__, _index_access, _writer_role
+from . import __version__, _index_access, _owner_link, _writer_role
 from ._writer_role import index_tool
 from .config import config
 from .file_transaction import replace_with_retry, staged_text_file
@@ -309,6 +309,8 @@ _ARENA_SHRINK_REJECTED = "memory arena shrink list"
 # Each rerank run is padded to its longest candidate; 16 bounds that activation
 # peak while the default 15 candidates (5 results x 3) still take a single run.
 _RERANK_BATCH_SIZE = 16
+#: How long reindex_documents waits for the index lock before answering "already_running".
+REINDEX_LOCK_WAIT_SECONDS = 3.0
 
 
 def _onnx_session(model: Any) -> Any:
@@ -3298,8 +3300,10 @@ class KnowledgeOrchestrator:
         # ponytail: a probe, not admission. A pass that takes the lock between this
         # check and the worker's index_all is still refused, as before, and shows up
         # as last_result.skipped_reason; move admission into the worker if it matters.
+        # A watcher pass or a document write usually lets go within a few seconds:
+        # wait that long before answering busy, now that several sessions share one owner.
         if mode != "nuclear_rebuild":
-            if not self._index_lock.acquire(blocking=False):
+            if not self._index_lock.acquire(timeout=REINDEX_LOCK_WAIT_SECONDS):
                 return {"status": "already_running", "progress": {**self._reindex_progress, "operation": None}}
             self._index_lock.release()
 
@@ -6643,6 +6647,17 @@ def _start_writer_startup(run_preflight: Callable[[], bool]) -> None:
     _startup_thread.start()
 
 
+def _become_owner(transport: str, run_preflight: Callable[[], bool]) -> None:
+    """Open the index on a thread and, in a stdio session, let follower sessions forward to it.
+
+    Runs at start or when a follower takes over. An HTTP server is the shared
+    endpoint itself and never follows (it exits 75 instead). By Lyon.
+    """
+    _start_writer_startup(run_preflight)
+    if transport == "stdio" and _owner_link.is_forwarding_enabled():
+        _owner_link.publish_owner_endpoint(mcp, __version__)
+
+
 def _writer_startup(run_preflight: Callable[[], bool]) -> None:
     """The owner's startup that used to delay the handshake: check, open, prepare, then ready.
 
@@ -6793,7 +6808,7 @@ def main():
         _check_cloud_sync()
         # Only the owner opens the index, and it keeps data_dir until its process
         # dies; a follower takes over on the first call after that (_writer_role).
-        start_owner = partial(_start_writer_startup, _probe_and_repair)
+        start_owner = partial(_become_owner, transport, _probe_and_repair)
         if _writer_role.claim_writes():
             start_owner()
         else:

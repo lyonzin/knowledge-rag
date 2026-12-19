@@ -3,8 +3,10 @@
 Only the owner opens ChromaDB: a second writer left HNSW segments unloadable,
 and so did readers that opened it while it was written. The first server
 process claims data_dir for the rest of its life (``claim_writes``); later ones
-follow: every tool answers a refusal that names the owner, and the first call
-after the owner's process is gone takes over. An owner answers the MCP
+follow: every tool call is forwarded to the owner's loopback endpoint
+(_owner_link), or, with no endpoint to reach or forwarding turned off, answers
+a refusal that names the owner. The first call after the owner's process is
+gone takes over. An owner answers the MCP
 handshake at once and checks, opens and prepares the index on a background
 thread: until then tools answer ``repairing``, and a failure turns every
 answer into ``error`` instead of an exit.
@@ -15,6 +17,7 @@ Code reads ``STATE`` through this module, so tests can replace the whole object.
 from __future__ import annotations
 
 import atexit
+import inspect
 import json
 import os
 import sys
@@ -24,7 +27,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import wraps
 from pathlib import Path
-from typing import Callable, Iterator, Optional, ParamSpec
+from typing import Any, Callable, Iterator, Optional, ParamSpec
 
 P = ParamSpec("P")
 
@@ -211,8 +214,9 @@ def become_follower(start_owner: Callable[[], None]) -> None:
     STATE.start_owner = start_owner
     STATE.ready.clear()
     print(
-        f"[WRITER] Process {_owner_pid()} owns {config.data_dir}: this session does not open the index and "
-        "answers every tool with a refusal until that process exits, then takes over.",
+        f"[WRITER] Process {_owner_pid()} owns {config.data_dir}: this session does not open the index; it "
+        "forwards each tool call to that process (or refuses it, with KNOWLEDGE_RAG_FOLLOWER_MODE=refuse) "
+        "until that process exits, then takes over.",
         file=sys.stderr,
     )
 
@@ -298,6 +302,23 @@ def follower_refusal() -> str:
     )
 
 
+def _forward_to_owner(tool_name: str, arguments: dict[str, Any]) -> Optional[str]:
+    """The owner's answer, or a version-skew refusal; None when there is no live owner endpoint.
+
+    None sends the call down the take-over path: a gone owner is replaced, a
+    live one that cannot be reached is named in the refusal. By Lyon.
+    """
+    from . import __version__, _owner_link
+
+    if not _owner_link.is_forwarding_enabled():
+        return None
+    endpoint = _owner_link.owner_endpoint(_owner_pid())
+    if endpoint is None:
+        return None
+    refusal = _owner_link.version_skew_refusal(endpoint, __version__, HTTP_HINT)
+    return refusal or _owner_link.forward_call(endpoint, tool_name, arguments)
+
+
 def index_tool(tool: Callable[P, str]) -> Callable[P, str]:
     """Answer a refusal, "repairing" or "error" instead of running while this process cannot serve. By Lyon."""
 
@@ -305,7 +326,10 @@ def index_tool(tool: Callable[P, str]) -> Callable[P, str]:
     def guarded(*args: P.args, **kwargs: P.kwargs) -> str:
         state = STATE
         if state.is_follower:
-            answer = _take_over_or_refuse(state)
+            arguments = inspect.signature(tool).bind(*args, **kwargs).arguments
+            answer = _forward_to_owner(tool.__name__, arguments)
+            if answer is None:
+                answer = _take_over_or_refuse(state)
             if answer is not None:
                 return answer
         try:

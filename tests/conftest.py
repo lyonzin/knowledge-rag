@@ -58,6 +58,16 @@ def _cancel_watcher_debounce_timers():
 
 
 @pytest.fixture(autouse=True)
+def _followers_refuse(monkeypatch):
+    """main() run in the test process must not start a loopback endpoint thread that outlives the test.
+
+    Tests of forwarding opt back in with ``KNOWLEDGE_RAG_FOLLOWER_MODE=forward``;
+    child servers inherit this environment unless a test overrides it.
+    """
+    monkeypatch.setenv("KNOWLEDGE_RAG_FOLLOWER_MODE", "refuse")
+
+
+@pytest.fixture(autouse=True)
 def _release_writer_claim():
     """A test that claims data_dir or its index access (main() does) must not leave them to the next one.
 
