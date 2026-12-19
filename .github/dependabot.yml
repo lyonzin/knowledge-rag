@@ -4,6 +4,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7   # skip releases younger than 7 days (supply-chain cooldown)
     reviewers:
       - "lyonzin"
     labels:
@@ -28,6 +30,8 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7   # skip releases younger than 7 days (supply-chain cooldown)
     reviewers:
       - "lyonzin"
     labels:
@@ -43,6 +47,8 @@ updates:
     directory: "/npm"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7   # skip releases younger than 7 days (supply-chain cooldown)
     reviewers:
       - "lyonzin"
     labels:
@@ -61,6 +67,8 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7   # skip releases younger than 7 days (supply-chain cooldown)
     reviewers:
       - "lyonzin"
     labels:
