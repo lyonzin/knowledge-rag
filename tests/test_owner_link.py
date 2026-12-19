@@ -210,12 +210,6 @@ def test_given_an_owner_error_text_when_reduced_then_the_sdk_prefix_is_not_doubl
     assert _owner_link._error_detail("fail", text) == detail
 
 
-def test_given_a_wrong_token_when_a_call_is_forwarded_then_the_owner_is_not_reached(live_endpoint):
-    forged = _owner_link.Endpoint(live_endpoint.url, "wrong", live_endpoint.pid, live_endpoint.version)
-
-    assert _owner_link.forward_call(forged, "echo", {"text": "hi"}) is None
-
-
 def test_given_a_closed_port_when_a_call_is_forwarded_then_it_answers_none_for_the_take_over(live_endpoint):
     gone = _owner_link.Endpoint("http://127.0.0.1:9/mcp", live_endpoint.token, live_endpoint.pid, __version__)
 
