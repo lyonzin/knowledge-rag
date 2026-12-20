@@ -865,6 +865,10 @@ class Config:
     # with that same vector, which links them again (nothing is embedded).
     repair_unreachable_chunks: bool = field(default_factory=lambda: _get("search", "repair_unreachable_chunks", True))
 
+    # add_from_url refuses loopback, private and link-local hosts (SSRF) unless this is true.
+    # Last field: a field added in the middle would shift Config's positional arguments.
+    allow_private_urls: bool = field(default_factory=lambda: _get("server", "allow_private_urls", False) is True)
+
     def __post_init__(self):
         """Validate config values and ensure directories exist."""
         self._validate_chunking()

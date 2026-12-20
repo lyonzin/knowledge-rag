@@ -58,6 +58,23 @@ def _cancel_watcher_debounce_timers():
 
 
 @pytest.fixture(autouse=True)
+def _offline_url_resolution(monkeypatch):
+    """add_from_url's SSRF guard resolves hosts; tests use made-up names, so a name resolves to a
+    public documentation address and an IP literal to itself, with no DNS lookup."""
+    import ipaddress
+
+    from mcp_server import url_guard
+
+    def resolve(host):
+        try:
+            return [str(ipaddress.ip_address(host))]
+        except ValueError:
+            return ["93.184.215.14"]
+
+    monkeypatch.setattr(url_guard, "resolve_host", resolve)
+
+
+@pytest.fixture(autouse=True)
 def _followers_refuse(monkeypatch):
     """main() run in the test process must not start a loopback endpoint thread that outlives the test.
 

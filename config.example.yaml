@@ -478,6 +478,12 @@ server:
   host: "127.0.0.1"
   port: 8179
 
+  # add_from_url refuses URLs whose host resolves to loopback, private,
+  # link-local (cloud metadata, 169.254.169.254) or other non-public
+  # addresses, and checks every redirect the same way. Set true only to
+  # index pages on your own network.
+  allow_private_urls: false
+
   # Auth: optional bearer token validation (SSE/HTTP only)
   auth:
     bearer_token: ""
