@@ -223,11 +223,19 @@ Every path below runs the same server. Each `claude mcp add` sets `KNOWLEDGE_RAG
 
 [![Claude Code](https://img.shields.io/badge/Claude_Code-D97757?logo=claude&logoColor=white)](#claude-code-with-the-npx-launcher)
 [![Claude Desktop](https://img.shields.io/badge/Claude_Desktop-D97757?logo=claude&logoColor=white)](#other-mcp-clients)
+[![OpenAI Codex](https://img.shields.io/badge/OpenAI_Codex-000000)](#other-mcp-clients)
 [![Cursor](https://img.shields.io/badge/Cursor-000000?logo=cursor&logoColor=white)](#other-mcp-clients)
+[![GitHub Copilot](https://img.shields.io/badge/GitHub_Copilot-VS_Code_%7C_CLI-007ACC?logo=githubcopilot&logoColor=white)](#other-mcp-clients)
 [![Windsurf](https://img.shields.io/badge/Windsurf-0B100F?logo=windsurf&logoColor=white)](#other-mcp-clients)
-[![VS Code Copilot](https://img.shields.io/badge/VS_Code_Copilot-007ACC?logo=githubcopilot&logoColor=white)](#other-mcp-clients)
+[![Gemini CLI](https://img.shields.io/badge/Gemini_CLI-8E75B2?logo=googlegemini&logoColor=white)](#other-mcp-clients)
 [![Antigravity](https://img.shields.io/badge/Antigravity-4285F4)](#other-mcp-clients)
+[![Zed](https://img.shields.io/badge/Zed-084CCF?logo=zedindustries&logoColor=white)](#other-mcp-clients)
+[![JetBrains AI Assistant](https://img.shields.io/badge/JetBrains_AI-000000?logo=jetbrains&logoColor=white)](#other-mcp-clients)
+[![Cline](https://img.shields.io/badge/Cline-000000?logo=cline&logoColor=white)](#other-mcp-clients)
+[![Amp](https://img.shields.io/badge/Amp-F34E3F)](#other-mcp-clients)
 [![opencode](https://img.shields.io/badge/opencode-211E1E?logo=opencode&logoColor=white)](#other-mcp-clients)
+[![Goose](https://img.shields.io/badge/Goose-1F1F1F)](#other-mcp-clients)
+[![Kiro](https://img.shields.io/badge/Kiro-7B3FE4)](#other-mcp-clients)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](#pip-in-a-virtual-environment)
 [![Docker](https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white)](#docker)
 [![NVIDIA CUDA](https://img.shields.io/badge/NVIDIA-CUDA%2012-76B900?logo=nvidia&logoColor=white)](https://github.com/lyonzin/knowledge-rag/blob/master/docs/gpu-setup.md)
@@ -384,16 +392,27 @@ python install.py --help               # choose clients, dry-run options
 
 ### Other MCP clients
 
-Any client that starts a stdio MCP server from a command, or connects to a Streamable HTTP endpoint, can use knowledge-rag. The [installation guide](https://github.com/lyonzin/knowledge-rag/blob/master/docs/INSTALLATION.md#use-with-other-mcp-clients) has the exact JSON for each of these:
+knowledge-rag works with any MCP client that speaks stdio or Streamable HTTP; these are the main ones, configured as their vendors document it (docs checked on 2026-12-20). Over stdio, the client starts `npx -y knowledge-rag` with `KNOWLEDGE_RAG_DIR` set. Over HTTP, it points at one [shared server](#shared-http-server-for-several-clients) at `http://127.0.0.1:8179/mcp`.
 
-| Client | Where the server entry goes |
-| --- | --- |
-| Claude Desktop | `claude_desktop_config.json`, under `mcpServers` (Settings → Developer → Edit Config) |
-| Cursor | `~/.cursor/mcp.json` or `.cursor/mcp.json`, under `mcpServers` |
-| Windsurf | `~/.codeium/windsurf/mcp_config.json`, under `mcpServers` |
-| Antigravity | `~/.gemini/antigravity/mcp_config.json`, under `mcpServers` |
-| VS Code (Copilot) | `.vscode/mcp.json`, under `servers`, with `"type": "stdio"` |
-| opencode | `opencode.json`, under `mcp`, with `command` as an array |
+| Client | Config file | stdio entry | HTTP entry |
+| --- | --- | --- | --- |
+| Claude Code | `claude mcp add` ([above](#claude-code-with-the-npx-launcher)) | `-- npx -y knowledge-rag` | `--transport http <url>` |
+| Claude Desktop | `claude_desktop_config.json` (Settings → Developer → Edit Config) | `mcpServers` | none locally; Claude custom connectors (above) need a public HTTPS URL |
+| [OpenAI Codex](https://learn.chatgpt.com/docs/extend/mcp) (CLI, IDE extension, ChatGPT desktop app) | `~/.codex/config.toml` or `.codex/config.toml` | `[mcp_servers.knowledge-rag]` with `command`, `args`, `env` | `url`, plus `bearer_token_env_var` for a token |
+| [Cursor](https://cursor.com/docs/context/mcp) | `~/.cursor/mcp.json` or `.cursor/mcp.json` | `mcpServers` | `url` |
+| [GitHub Copilot](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) (VS Code agent mode, Copilot CLI) | `.mcp.json` at the workspace root or `~/.copilot/mcp-config.json` | `mcpServers`, `"type": "stdio"` | `"type": "http"`, `url` |
+| [Windsurf](https://docs.windsurf.com/windsurf/cascade/mcp) | `~/.config/devin/mcp_config.json` or `.devin/mcp_config.json`; older builds `~/.codeium/windsurf/mcp_config.json` | `mcpServers` | `url` |
+| [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) | `~/.gemini/settings.json` or `.gemini/settings.json` | `mcpServers` | `httpUrl` (`url` selects SSE) |
+| [Antigravity](https://antigravity.google/docs/mcp) | `~/.gemini/config/mcp_config.json` or `.agents/mcp_config.json` | `mcpServers` | `serverUrl` |
+| [Zed](https://zed.dev/docs/ai/mcp) | `settings.json` (Settings → AI → MCP Servers) | `context_servers` | `url` |
+| [JetBrains AI Assistant](https://www.jetbrains.com/help/ai-assistant/mcp.html) | Settings → Tools → AI Assistant → Model Context Protocol (MCP), paste the JSON | `mcpServers` | `url` |
+| [Cline](https://docs.cline.bot/mcp/configuring-mcp-servers) | `cline_mcp_settings.json` (Configure MCP Servers) | `mcpServers` | `"type": "streamableHttp"`, `url` |
+| [Amp](https://ampcode.com/docs/customize/mcp) | `~/.config/amp/settings.json` or `.amp/settings.json` | `amp.mcpServers` | `url` |
+| [opencode](https://opencode.ai/docs/mcp-servers/) | `opencode.jsonc` | `mcp.servers`, `"type": "local"`, `command` as an array, `environment` | `"type": "remote"`, `url` |
+| [Goose](https://github.com/aaif-goose/goose/blob/main/documentation/docs/getting-started/using-extensions.md) | `~/.config/goose/config.yaml` | `extensions`, `type: stdio`, `cmd`, `args`, `envs` | `type: streamable_http`, `uri` |
+| [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` or `.kiro/settings/mcp.json` | `mcpServers` | `url` |
+
+Clients that use `mcpServers` (Claude Desktop, Cursor, Windsurf, Gemini CLI, Antigravity, JetBrains, Cline, Kiro) take this stdio entry as is:
 
 ```json
 {
@@ -406,6 +425,127 @@ Any client that starts a stdio MCP server from a command, or connects to a Strea
   }
 }
 ```
+
+<details>
+<summary><b>Codex, GitHub Copilot, Zed, Amp, opencode and Goose entries</b></summary>
+
+OpenAI Codex, `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.knowledge-rag]
+command = "npx"
+args = ["-y", "knowledge-rag"]
+env = { KNOWLEDGE_RAG_DIR = "~/knowledge-rag" }
+```
+
+GitHub Copilot, `.mcp.json` or `~/.copilot/mcp-config.json` (the older `.vscode/mcp.json` with a `servers` key still works in VS Code, which marks it deprecated):
+
+```json
+{
+  "mcpServers": {
+    "knowledge-rag": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "knowledge-rag"],
+      "env": { "KNOWLEDGE_RAG_DIR": "~/knowledge-rag" },
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+Zed, `settings.json`:
+
+```json
+{
+  "context_servers": {
+    "knowledge-rag": {
+      "command": "npx",
+      "args": ["-y", "knowledge-rag"],
+      "env": { "KNOWLEDGE_RAG_DIR": "~/knowledge-rag" }
+    }
+  }
+}
+```
+
+Amp, `~/.config/amp/settings.json`:
+
+```json
+{
+  "amp.mcpServers": {
+    "knowledge-rag": {
+      "command": "npx",
+      "args": ["-y", "knowledge-rag"],
+      "env": { "KNOWLEDGE_RAG_DIR": "~/knowledge-rag" }
+    }
+  }
+}
+```
+
+opencode, `opencode.jsonc` (earlier versions put the server name directly under `mcp`):
+
+```jsonc
+{
+  "mcp": {
+    "servers": {
+      "knowledge-rag": {
+        "type": "local",
+        "command": ["npx", "-y", "knowledge-rag"],
+        "environment": { "KNOWLEDGE_RAG_DIR": "~/knowledge-rag" }
+      }
+    }
+  }
+}
+```
+
+Goose, `~/.config/goose/config.yaml`:
+
+```yaml
+extensions:
+  knowledge-rag:
+    name: knowledge-rag
+    type: stdio
+    cmd: npx
+    args: [-y, knowledge-rag]
+    envs: { "KNOWLEDGE_RAG_DIR": "~/knowledge-rag" }
+    enabled: true
+    timeout: 300
+```
+
+</details>
+
+<details>
+<summary><b>HTTP entries for a shared server</b></summary>
+
+Start one server first ([shared HTTP server](#shared-http-server-for-several-clients)). Then each client points at its URL; the key differs per client:
+
+```toml
+# OpenAI Codex, ~/.codex/config.toml
+[mcp_servers.knowledge-rag]
+url = "http://127.0.0.1:8179/mcp"
+# bearer_token_env_var = "KNOWLEDGE_RAG_TOKEN"   # when server.auth.bearer_token is set
+```
+
+```json
+{ "mcpServers": { "knowledge-rag": { "url": "http://127.0.0.1:8179/mcp" } } }
+```
+
+That `url` form fits Cursor, Windsurf, JetBrains AI Assistant and Kiro. The other clients change the key:
+
+| Client | HTTP entry |
+| --- | --- |
+| GitHub Copilot | `"type": "http", "url": "http://127.0.0.1:8179/mcp"` |
+| Gemini CLI | `"httpUrl": "http://127.0.0.1:8179/mcp"` |
+| Antigravity | `"serverUrl": "http://127.0.0.1:8179/mcp"` |
+| Cline | `"type": "streamableHttp", "url": "http://127.0.0.1:8179/mcp"` |
+| Zed | `"url": "http://127.0.0.1:8179/mcp"` under `context_servers` |
+| Amp | `"url": "http://127.0.0.1:8179/mcp"` under `amp.mcpServers` |
+| opencode | `"type": "remote", "url": "http://127.0.0.1:8179/mcp"` under `mcp.servers` |
+| Goose | `type: streamable_http`, `uri: http://127.0.0.1:8179/mcp` |
+
+With `server.auth.bearer_token` set, send `Authorization: Bearer <token>` through the client's headers field.
+
+</details>
 
 > [!WARNING]
 > **One owner per data directory.** Over stdio, each MCP client starts its own knowledge-rag process, and only the first one for a `data_dir` opens the index: two writers, or a reader during writes, corrupted the ChromaDB HNSW segment ([#216](https://github.com/lyonzin/knowledge-rag/issues/216)). The other processes stay up and forward every tool call to that owner, so every session works; `KNOWLEDGE_RAG_FOLLOWER_MODE=refuse` makes them refuse instead. The first call after the owner exits takes over. For an always-on index or a team, share one HTTP server. Running CLI commands safely: [docs/single-instance.md](https://github.com/lyonzin/knowledge-rag/blob/master/docs/single-instance.md).
