@@ -83,3 +83,6 @@ MagicMock/
 # Runtime knowledge-rag daemon startup logs
 startup.err
 startup.log
+
+# mutmut 3 working copy (nightly mutation testing)
+mutants/

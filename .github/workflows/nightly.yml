@@ -19,7 +19,6 @@ on:
 
 permissions:
   contents: read
-  issues: write   # required to auto-open issues for nightly findings
 
 concurrency:
   group: nightly
@@ -29,9 +28,12 @@ jobs:
   chaos:
     name: "Nightly — Chaos suite"
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install package + chaos deps
@@ -52,8 +54,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install package + memory deps
@@ -71,7 +75,7 @@ jobs:
           # 40 MiB retained RSS growth budget or retaining mock call history.
           KNOWLEDGE_RAG_SOAK_ITERATIONS: "50000"
         run: pytest tests/test_memory_baseline.py -v --junitxml=memory-soak.xml
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: memory-soak-results
@@ -80,9 +84,12 @@ jobs:
   determinism:
     name: "Nightly — Determinism (full suite x3)"
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install package + tests
@@ -109,32 +116,58 @@ jobs:
     timeout-minutes: 60
     continue-on-error: true   # mutmut output is exploratory, never blocking
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Install package + mutmut
+      - name: Install dependencies + mutmut
         shell: bash
+        # Dependencies only, not the package: mutmut runs the tests against
+        # its mutated copy in mutants/, which an installed copy could shadow.
+        # mutmut 3 reads its scope from [tool.mutmut] in pyproject.toml; the
+        # version range matches requirements-dev.txt.
         run: |
-          pip install -e .
-          pip install "mutmut<3" pytest pytest-cov hypothesis psutil numpy pyyaml
-      - name: Run mutation testing on instance_lock + preflight
+          pip install -r requirements.txt
+          pip install "mutmut>=3.8.1,<4" pytest pytest-cov hypothesis psutil numpy pyyaml
+      - name: Run mutation testing
         shell: bash
-        # Limit mutation scope to recently authored modules — running
-        # mutmut on server.py would take hours per nightly. We grow the
-        # scope as more modules earn full annotations + tests.
+        # Locks and preflight, the BM25 index (keyword half of hybrid search)
+        # and the ingestion chunkers. RRF fusion lives inside
+        # KnowledgeOrchestrator.query, whose nested functions mutmut 3 does
+        # not mutate, so it stays out until it is extracted. The step stops
+        # before the job does, so a slow run still reports what it measured.
+        timeout-minutes: 45
         env:
           HF_HUB_OFFLINE: "1"
           TRANSFORMERS_OFFLINE: "1"
           HF_HUB_DISABLE_PROGRESS_BARS: "1"
         run: |
           mutmut run \
-            --paths-to-mutate=mcp_server/instance_lock.py,mcp_server/preflight.py \
-            --runner='pytest tests/test_instance_lock.py tests/test_preflight.py -q' \
-            || true
-          mutmut results > mutation-report.txt
-          cat mutation-report.txt >> $GITHUB_STEP_SUMMARY
-      - uses: actions/upload-artifact@v7
+            "mcp_server.instance_lock.*" \
+            "mcp_server.preflight.*" \
+            "mcp_server.server.xǁBM25Indexǁ*" \
+            "mcp_server.ingestion.*_chunk_*"
+      - name: Report survivors
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mutmut results --all true > mutation-report.txt || true
+          scope='mcp_server\.(instance_lock|preflight|server\.xǁBM25Indexǁ|ingestion\..*_chunk_)'
+          survived=$(grep -E "^ *${scope}" mutation-report.txt | grep -c ': survived$' || true)
+          {
+            echo "## Mutation testing"
+            echo ""
+            echo "**Survivors: ${survived}** (mutants no test killed)"
+            echo ""
+            echo '| Status | Mutants |'
+            echo '|--------|---------|'
+            grep -E "^ *${scope}" mutation-report.txt | awk -F': ' '{print $NF}' | sort | uniq -c \
+              | awk '{n=$1; $1=""; sub(/^ /, ""); print "| " $0 " | " n " |"}'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: mutation-report
           path: mutation-report.txt
@@ -142,10 +175,13 @@ jobs:
   open-issue-on-failure:
     name: "Auto-issue on nightly failure"
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     if: failure()
     needs: [chaos, soak, determinism]
+    permissions:
+      issues: write   # only this job opens or comments on the nightly issue
     steps:
-      - uses: actions/github-script@v9
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const date = new Date().toISOString().split("T")[0];

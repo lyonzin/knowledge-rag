@@ -252,6 +252,8 @@ claude mcp add knowledge-rag -s user -- docker run -i --rm \
   ghcr.io/lyonzin/knowledge-rag:latest
 ```
 
+The image runs as uid 10001, not root. On Linux, give that user the bind-mounted directories first: `mkdir -p ~/knowledge-rag/documents ~/knowledge-rag/data && sudo chown -R 10001:10001 ~/knowledge-rag/documents ~/knowledge-rag/data`.
+
 The image runs `python -m mcp_server.server`, which reads `/app/config.yaml` and defaults to stdio on `127.0.0.1`. To serve HTTP from a container, mount a config that listens on all container interfaces and pass `--transport`:
 
 ```bash

@@ -39,8 +39,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: pip install bandit
@@ -55,8 +57,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: pip install semgrep
@@ -71,59 +75,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade "pip>=26.2" pip-audit
       - name: Audit dependency tree (without installing knowledge-rag)
         shell: bash
-        # We audit the dependency tree only — NOT the knowledge-rag package
-        # itself. Auditing knowledge-rag would always fail on release PRs
-        # (the version about to ship is not yet on PyPI), and we already
-        # fully exercise the project via the test suite. Resolving deps via
-        # pip's installation report lets pip-audit see the real graph without installing
-        # an editable / not-on-PyPI version.
-        run: |
-          # Materialize the actual dependency closure into a requirements
-          # file by asking pip to resolve (without installing) what
-          # `pip install .` would pull. Ignore installed tools so none of
-          # the transitive dependencies disappear from the audit report.
-          python -m pip install --dry-run --ignore-installed --report deps-report.json .
-          python scripts/audit_requirements.py deps-report.json resolved-deps.clean.txt
-
-          # Strict mode fails on any unfixed advisory. Documented exceptions:
-          #   CVE-2026-45829/45830/45831/45833 (chromadb 1.5.9): no fix
-          #     available as of 2026-09. 1.5.9 is latest. Remove when patched.
-          ignore_args="--ignore-vuln CVE-2026-45829 --ignore-vuln CVE-2026-45830 --ignore-vuln CVE-2026-45831 --ignore-vuln CVE-2026-45833"
-          #   PYSEC-2026-4403/4404/4405/4406 (orjson 3.13.0, transitive via
-          #     chromadb): no release with a fix as of 2026-12-19. chromadb calls
-          #     orjson only in its HTTP client/server; knowledge-rag uses the
-          #     embedded PersistentClient, which made zero orjson calls in a
-          #     trapped add/update/query/delete/count run. Expires 2027-01-31:
-          #     after that date this job fails until someone re-checks.
-          if [[ "$(date -u +%F)" > "2027-01-31" ]]; then
-            echo "::error::orjson advisory exceptions expired on 2027-01-31; re-check PyPI for a fixed orjson and update or remove them"
-            exit 1
-          fi
-          ignore_args="${ignore_args} --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406"
-          if [ -n "${IGNORE_AUDIT_IDS:-}" ]; then
-            for id in ${IGNORE_AUDIT_IDS}; do
-              ignore_args="${ignore_args} --ignore-vuln ${id}"
-            done
-          fi
-          pip-audit --strict --requirement resolved-deps.clean.txt ${ignore_args}
+        # Same script and exception list as security.yml.
+        run: bash scripts/pip_audit.sh
 
   gitleaks:
     name: "Pillar 1 — Gitleaks (secrets)"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0  # gitleaks scans full history
       - name: Scan for secrets
-        uses: gitleaks/gitleaks-action@v3
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .github/gitleaks.toml
@@ -138,8 +112,10 @@ jobs:
     # flips that on, we run the action but do not block the gate.
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/dependency-review-action@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
@@ -153,8 +129,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Verify versions agree
@@ -166,12 +144,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # On pull_request HEAD is the merge commit; HEAD^1 is the master
           # commit the PR is tested against.
           fetch-depth: 2
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Snapshot master's code as the baseline
@@ -198,12 +177,13 @@ jobs:
     timeout-minutes: 20
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # HEAD is the PR merge commit; HEAD^1 is the master commit it is
           # tested against, whose registered tools are the baseline below.
           fetch-depth: 2
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install package
@@ -239,7 +219,7 @@ jobs:
     timeout-minutes: 20
     if: github.event_name == 'pull_request'
     steps:
-      - uses: amannn/action-semantic-pull-request@v6
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -267,10 +247,11 @@ jobs:
     timeout-minutes: 20
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Verify ## Unreleased gained an entry (if user-facing PR)
@@ -285,8 +266,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install dependencies
@@ -311,8 +294,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install minimal deps for YAML parsing
@@ -327,8 +312,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install package
@@ -349,8 +336,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install package
@@ -375,8 +364,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install mypy + package
@@ -395,8 +386,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: pip install interrogate
@@ -413,8 +406,10 @@ jobs:
     # refactors without blocking unrelated PRs.
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: pip install radon
@@ -434,8 +429,10 @@ jobs:
     timeout-minutes: 20
     continue-on-error: true   # report-only initially
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: pip install vulture
@@ -451,6 +448,22 @@ jobs:
             echo '```' >> $GITHUB_STEP_SUMMARY
           fi
 
+  runner-cost:
+    name: "Pillar 7 — Runner cost guard"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - name: Free standard runners only, timeout-minutes on every job
+        shell: bash
+        run: python scripts/check_runner_cost.py
+
   pr-size:
     name: "Pillar 7 — PR size guard"
     runs-on: ubuntu-latest
@@ -458,8 +471,9 @@ jobs:
     if: github.event_name == 'pull_request'
     continue-on-error: true   # warn-only by design
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: Measure code change size (excluding docs/lockfiles)
         shell: bash
@@ -492,12 +506,13 @@ jobs:
     timeout-minutes: 20
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # HEAD is the PR merge commit; HEAD^1 is the master commit it is
           # tested against, whose test count is the baseline below.
           fetch-depth: 2
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install package + pytest + collect-time deps
@@ -548,8 +563,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install package + memory deps
@@ -570,8 +587,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install package + hypothesis
@@ -605,12 +624,13 @@ jobs:
     # let every later PR pass without being measured.
     steps:
       - name: Checkout PR branch
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # HEAD is the PR merge commit; HEAD^1 is the master commit it is
           # tested against, the same baseline as test-count and api-surface.
           fetch-depth: 2
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install package + bench deps
@@ -643,7 +663,7 @@ jobs:
           run_bench "$GITHUB_WORKSPACE" branch-2.json
       - name: Preserve benchmark measurements and traced byte samples
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: performance-gate-measurements
           path: |
@@ -664,29 +684,35 @@ jobs:
             --branch branch-1.json branch-2.json
 
   # ════════════════════════════════════════════════════════════════════════
-  # PILLARS 2 + 4: FULL TEST SUITE (3 OS x 3 Python)
+  # PILLARS 2 + 4: FULL TEST SUITE (3 OS x 4 Python + 2 arch cells)
   # ════════════════════════════════════════════════════════════════════════
 
   test:
     name: Test (Python ${{ matrix.python-version }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    permissions:
-      contents: read
-      id-token: write  # Codecov OIDC upload (ubuntu-latest / 3.12 cell only)
-    # Pillar 4 (Versatility): 3 OS x 3 Python = 9 combos, all required.
-    # All cells were green for two consecutive Quality Gate cycles
-    # (Onda 3 + Onda 4) on macOS and Python 3.13 — promoted from
-    # experimental to required at v3.9.0.
+    # Pillar 4 (Versatility): 3 OS x 4 Python = 12 combos, plus Linux ARM64
+    # and macOS Intel on 3.13 = 14 cells, all required. Every label is a
+    # standard runner, free on public repos (scripts/check_runner_cost.py).
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: ubuntu-24.04-arm
+            python-version: "3.13"
+          - os: macos-15-intel
+            python-version: "3.13"
 
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history only where diff-cover needs origin/<base> (the string
+          # '0' is truthy in expressions; the number 0 would not be).
+          fetch-depth: ${{ (github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest') && '0' || '1' }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -738,16 +764,21 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Upload coverage
-        if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
-        # Advisory: an OIDC or Codecov outage must not fail a green test run
-        # (fail_ci_if_error does not cover the OIDC token step).
-        continue-on-error: true
-        uses: codecov/codecov-action@v7
-        with:
-          files: coverage.xml
-          use_oidc: true
-          fail_ci_if_error: false
+      - name: Patch coverage >= 70% (diff-cover)
+        # Lines this PR adds or changes in mcp_server/ must be >= 70% covered.
+        # Checked locally from coverage.xml, so no third-party upload or
+        # token can make it pass silently. One cell is enough: coverage is
+        # the same suite on every cell.
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          pip install "diff-cover>=12,<13"
+          status=0
+          diff-cover coverage.xml --compare-branch="origin/${BASE_REF}" --fail-under=70 --format markdown:diff-cover.md || status=$?
+          cat diff-cover.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
   # ════════════════════════════════════════════════════════════════════════
   # SUMMARY
@@ -785,7 +816,8 @@ jobs:
       # Pillar 7 — Quality (blocking)
       - mypy
       - interrogate
-      # Pillars 2 + 4 — full test suite, 3 OS x 3 Python
+      - runner-cost
+      # Pillars 2 + 4 — full test suite, 14 OS x Python cells
       - test
     steps:
       - name: Aggregate results
@@ -816,7 +848,8 @@ jobs:
           echo "| 6 Versioning | Backwards-compat | ${{ needs.backwards-compat.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 7 Quality | mypy strict | ${{ needs.mypy.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 7 Quality | Docstring coverage | ${{ needs.interrogate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| 2+4 Stability/Versatility | Test matrix (3 OS x 3 Python) | ${{ needs.test.result }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| 7 Quality | Runner cost guard | ${{ needs.runner-cost.result }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| 2+4 Stability/Versatility | Test matrix (14 OS x Python cells) | ${{ needs.test.result }} |" >> "$GITHUB_STEP_SUMMARY"
           # Only `success` and `skipped` pass. `failure`, `cancelled` (which
           # includes a job killed by timeout-minutes) and anything else fail.
           # `skipped` happens only by design: on pull_request every job in
