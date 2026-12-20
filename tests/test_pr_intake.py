@@ -351,6 +351,15 @@ def test_given_keyword_strings_in_pyproject_when_scanned_then_they_are_not_depen
     assert detect_dependency_changes([changed("pyproject.toml", ['    "rag",', '    "mcp-server",'])]) == []
 
 
+def test_given_unquoted_toml_keys_in_pyproject_when_scanned_then_they_are_not_dependencies() -> None:
+    lines = ["pytest_add_cli_args_test_selection = [", "warn_unreachable = true", "max_line = 120"]
+    assert detect_dependency_changes([changed("pyproject.toml", lines)]) == []
+
+
+def test_given_a_quoted_requirement_in_pyproject_when_scanned_then_it_is_a_new_dependency() -> None:
+    assert "NEW_DEPENDENCY" in codes(detect_dependency_changes([changed("pyproject.toml", ['    "somelib>=1.0",'])]))
+
+
 def test_given_a_console_script_or_build_backend_change_when_scanned_then_it_blocks() -> None:
     entry = detect_dependency_changes([changed("pyproject.toml", ['evil = "pkg.mod:main"'])])
     backend = detect_dependency_changes([changed("pyproject.toml", ['build-backend = "other.backend"'])])

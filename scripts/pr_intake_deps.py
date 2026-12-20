@@ -93,6 +93,9 @@ def _typosquat_of(name: str, known: frozenset[str]) -> Optional[str]:
 
 
 def _parse_requirement(text: str, need_spec: bool) -> Optional[tuple[str, str]]:
+    # pyproject (need_spec): PEP 621 requirements are TOML strings; an unquoted `key = value` is config.
+    if need_spec and text.lstrip()[:1] not in ("'", '"'):
+        return None
     match = REQ_LINE_RE.match(text)
     if not match or (need_spec and not match.group("spec")):
         return None
