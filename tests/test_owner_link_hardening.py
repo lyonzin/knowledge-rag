@@ -106,22 +106,41 @@ def test_given_hardening_fails_when_an_endpoint_is_written_then_it_raises_and_le
     assert list(data_dir.iterdir()) == []
 
 
+_ICACLS = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "icacls.exe")
+# SYSTEM, BUILTIN\Administrators, OWNER RIGHTS: can read any file anyway; a runner may add them explicitly.
+_PRIVILEGED_SIDS = ("*S-1-5-18", "*S-1-5-32-544", "*S-1-3-4")
+
+
 def _acl_entries(path):
-    icacls = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "icacls.exe")
-    out = subprocess.run([icacls, str(path)], capture_output=True, text=True, errors="replace", check=True).stdout
+    out = subprocess.run([_ICACLS, str(path)], capture_output=True, text=True, errors="replace", check=True).stdout
     lines = [line.replace(str(path), "").strip() for line in out.splitlines()]
     return [line for line in lines if ":(" in line]
 
 
+def _principals(entries):
+    return {entry.split(":(")[0].lower() for entry in entries}
+
+
+def _privileged_names(scratch):
+    """Locale-specific names icacls prints for the privileged SIDs on this machine."""
+    scratch.touch()
+    grants = [arg for sid in _PRIVILEGED_SIDS for arg in ("/grant:r", f"{sid}:F")]
+    subprocess.run([_ICACLS, str(scratch), "/inheritance:r", *grants], capture_output=True, check=True)
+    return _principals(_acl_entries(scratch))
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows DACL; POSIX uses 0600")
-def test_given_a_written_endpoint_on_windows_when_its_acl_is_read_then_only_the_user_has_access(data_dir):
+def test_given_a_written_endpoint_on_windows_when_its_acl_is_read_then_no_other_account_has_access(data_dir, tmp_path):
     path = data_dir / _owner_link.ENDPOINT_FILE
     _owner_link.write_endpoint(_owner_link.Endpoint("http://127.0.0.1:1/mcp", "t", 1, "v"), path)
     user = f"{os.environ['USERDOMAIN']}\\{os.environ['USERNAME']}".lower()
+    privileged = _privileged_names(tmp_path / "scratch.acl")
 
     entries = _acl_entries(path)
 
-    assert ([entry.split(":(")[0].lower() for entry in entries], any("(I)" in e for e in entries)) == ([user], False)
+    others = _principals(entries) - {user}
+    observed = (user in _principals(entries), any("(I)" in e for e in entries), others <= privileged)
+    assert observed == (True, False, True), entries
 
 
 # M1, M3, M4: a real loopback endpoint.
