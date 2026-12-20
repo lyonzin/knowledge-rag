@@ -33,7 +33,7 @@ Two processes writing to one ChromaDB directory, and even a process reading it w
 
 - The first knowledge-rag process for a `data_dir` takes a nonblocking OS lock on `<data_dir>/knowledge-rag.lock.guard` (`fcntl.flock` on Linux/macOS, a one-byte `msvcrt.locking` range on Windows) and holds it until the process exits. It is the **owner**.
 - The owner answers the MCP `initialize` handshake at once and checks, opens and prepares the index on a background thread. Until the index is open and prepared, embedding-model migration included, every tool answers `{"status": "repairing", "message": "...", "retry_after_seconds": 5}`. If that startup fails, every tool answers `{"status": "error", "message": "..."}` with the reason, until the client restarts the server.
-- Any other process for the same `data_dir` is a **follower**. It never opens the index and answers every one of the 13 tools with:
+- Any other process for the same `data_dir` is a **follower**. It never opens the index. By default it forwards each tool call to the owner: a stdio owner serves the same tools on `127.0.0.1` at an ephemeral port behind a random bearer token and publishes both in `<data_dir>/owner-endpoint.json` (`0600` on POSIX; removed when the owner exits cleanly). A follower forwards only to the owner named in the lock file and only when the versions match. With `KNOWLEDGE_RAG_FOLLOWER_MODE=refuse`, with an owner of another version, or when the owner cannot be reached, it answers every one of the 13 tools with:
 
 ```json
 {

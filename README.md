@@ -275,6 +275,17 @@ claude mcp add --transport http knowledge-rag http://127.0.0.1:8179/mcp \
 
 The image builds its model copies into FastEmbed's default cache, but the server reads `/app/models_cache`, so the models download again the first time they are needed. The `knowledge-rag-models` volume keeps them across containers.
 
+### Multiple sessions and teams
+
+Every stdio client (Claude Code, Codex, Cursor, a second terminal) starts its own `knowledge-rag` process, and all of them share one data directory. Only one process may touch the index: even reads go through Chroma's compactor, and two processes on one index corrupted it ([#216](https://github.com/lyonzin/knowledge-rag/issues/216), [#330](https://github.com/lyonzin/knowledge-rag/issues/330)). So the first process is the **owner**, and every later one is a **follower**:
+
+- **Default: followers forward.** The owner also serves the 13 tools on `127.0.0.1` at a random port, protected by a random bearer token, and writes the address and token to `<data_dir>/owner-endpoint.json` (mode `0600` on Linux/macOS; on Windows an access list for your user alone). If that access list cannot be set, the owner publishes no endpoint and followers refuse as with `refuse` below. A follower sends each tool call there and returns the owner's answer unchanged, errors included. When the call reached the owner but its answer was lost (timeout, dropped connection), the follower answers an error saying the owner may have executed it, so check its effect before retrying. Every session works; one process holds the index and the models.
+- **Owner exits:** the next call in a follower takes over (it answers `repairing` once, opens the index and publishes its own endpoint); the other followers forward to it.
+- **Version mismatch:** a follower never forwards to an owner of another version; it answers an error that names both versions. Restart the clients so they run the same version.
+- **Opt out:** set `KNOWLEDGE_RAG_FOLLOWER_MODE=refuse` in the client's environment to get the earlier behavior: a follower answers every tool with an error that names the owner.
+
+For an always-on index, or a team, run a **dedicated server** instead and configure every client by URL, as below (`knowledge-rag --transport streamable-http`). Beyond `127.0.0.1`, set `server.auth.bearer_token` and put TLS in front with a reverse proxy such as Caddy or Nginx.
+
 ### Shared HTTP server for several clients
 
 `stdio` fits one client that owns one process. For several clients on one index (Claude Code, Cursor, LM Studio, more terminals), run one Streamable HTTP server and point every client at it ([#217](https://github.com/lyonzin/knowledge-rag/pull/217), [#223](https://github.com/lyonzin/knowledge-rag/issues/223)):

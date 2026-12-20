@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Prometheus `/metrics` endpoint now binds `server.host` (default `127.0.0.1`) instead of every interface. It has no authentication, so turning metrics on no longer exposes it to the network while the MCP server itself is loopback-only. If you scrape it from another machine, set `server.host` to the interface you serve on (for example `0.0.0.0` with a bearer token), as you already do for the MCP endpoint.
 
+**Added:**
+
+- Every stdio session on one data directory can now use the index. The owner process also serves the 13 tools on a loopback-only Streamable HTTP endpoint (`127.0.0.1`, ephemeral port, random bearer token) and publishes it in `<data_dir>/owner-endpoint.json`, readable by the current user only (`0600`, or a single-user access list on Windows; without it the endpoint is not published); follower processes forward each tool call there with the MCP client and return the owner's answer, instead of refusing. One process still touches the index (#216, #330). Followers send only to `http://127.0.0.1:<port>/mcp`, and a call whose answer is lost after it reached the owner returns an error saying it may have run, never a take-over. A follower takes over when the owner is gone, refuses an owner of another version, and `KNOWLEDGE_RAG_FOLLOWER_MODE=refuse` restores the refusal. `reindex_documents` now waits up to 3 seconds for a watcher pass or document write before answering `already_running`. See "Multiple sessions and teams" in the README.
+
 **Fixed:**
 
 - Hybrid search with the reranker off now returns chunks with equal fused scores in a fixed order. Before, the candidates came from a set union and were sorted by RRF score alone, so the order among ties, top-1 included, followed set iteration order and changed with `PYTHONHASHSEED` between processes. Ties now break by chunk id.
