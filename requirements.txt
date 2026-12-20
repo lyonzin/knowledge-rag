@@ -6,7 +6,9 @@
 chromadb>=1.4.0
 
 # PDF Parser (text extraction)
-pymupdf>=1.23.0
+# PyMuPDF 2.x ships no macOS x86_64 wheel; Intel Macs stay on 1.x instead of building from source.
+pymupdf>=1.23.0; sys_platform != "darwin" or platform_machine != "x86_64"
+pymupdf>=1.23.0,<2; sys_platform == "darwin" and platform_machine == "x86_64"
 
 # Embeddings & Reranker (ONNX Runtime, in-process, no external server)
 # [reranking] extra installs cross-encoder dependencies (required for reranker)
