@@ -12,6 +12,7 @@ import ipaddress
 import socket
 from typing import Any, Callable
 from urllib.parse import urljoin, urlsplit
+from urllib.request import getproxies, proxy_bypass
 
 MAX_URL_REDIRECTS = 5
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
@@ -55,16 +56,44 @@ def check_url(url: str, allow_private: bool) -> None:
         raise UrlRefused(f"Refusing {host}: it resolves to {shown}, which is not a public address. {_ALLOW_HINT}")
 
 
+def _connected_address(response: Any) -> str | None:
+    """Return the IP the response's socket is connected to, or None when it cannot be read."""
+    try:
+        peer = response.raw._connection.sock.getpeername()[0]
+    except (AttributeError, OSError, IndexError, TypeError):
+        return None
+    return peer if isinstance(peer, str) else None
+
+
+def _check_connected_peer(url: str, response: Any) -> None:
+    """Refuse a response whose socket reached a non-public address (DNS rebinding after check_url)."""
+    host = urlsplit(url).hostname or ""
+    # Through a proxy the socket reaches the proxy, often on a private address; the proxy resolves the host.
+    if getproxies().get(urlsplit(url).scheme) and not proxy_bypass(host):
+        return
+    peer = _connected_address(response)
+    if peer is not None and not _is_public(peer):
+        response.close()
+        raise UrlRefused(
+            f"Refusing {host}: the connection reached {peer}, which is not a public address. {_ALLOW_HINT}"
+        )
+
+
 def fetch_public(url: str, get: Callable[..., Any], allow_private: bool, **request_args: Any) -> Any:
-    """GET ``url`` with ``get``, following up to MAX_URL_REDIRECTS redirects and checking every hop first."""
-    # shortcut: the request resolves the host again when it connects, so DNS rebinding between the
-    # check and the connection is not covered; pin the checked address in the connection to close it.
+    """GET ``url`` with ``get``, following up to MAX_URL_REDIRECTS redirects and checking every hop.
+
+    Each hop is checked twice: its host's addresses before the request, and the address the
+    socket actually reached before the body is read (stream=True), which defeats DNS rebinding.
+    """
     current = url
     for _ in range(MAX_URL_REDIRECTS + 1):
         check_url(current, allow_private)
-        response = get(current, allow_redirects=False, **request_args)
+        response = get(current, allow_redirects=False, stream=True, **request_args)
+        if not allow_private:
+            _check_connected_peer(current, response)
         location = response.headers.get("location") if response.status_code in _REDIRECT_STATUSES else None
         if not location:
             return response
+        response.close()
         current = urljoin(current, location)
     raise UrlRefused(f"Stopped after {MAX_URL_REDIRECTS} redirects")

@@ -18,9 +18,10 @@ PUBLIC = "93.184.215.14"
 PAGE = "<html><head><title>Page</title></head><body><p>public text</p></body></html>"
 
 
-def _response(status=200, location=None):
+def _response(status=200, location=None, peer=PUBLIC):
     response = MagicMock(text=PAGE, status_code=status)
     response.headers = {"location": location} if location else {}
+    response.raw._connection.sock.getpeername.return_value = (peer, 443)
     return response
 
 
@@ -123,3 +124,28 @@ def test_given_private_urls_allowed_when_adding_an_intranet_page_then_it_is_fetc
     result = isolated_orchestrator.add_from_url("https://10.0.0.5/wiki", "general", None)
 
     assert ("error" not in result, calls) == (True, ["https://10.0.0.5/wiki"])
+
+
+def test_given_dns_rebinding_to_a_private_address_when_connecting_then_the_page_is_refused(
+    isolated_orchestrator, fetches
+):
+    calls, responses = fetches
+    responses["https://public.test/rebind"] = _response(peer="10.0.0.7")
+
+    result = isolated_orchestrator.add_from_url("https://public.test/rebind", "general", None)
+
+    assert ("error" in result, "10.0.0.7" in result.get("error", "")) == (True, True)
+
+
+def test_given_a_proxy_for_the_url_when_the_peer_is_the_private_proxy_then_the_page_is_fetched(
+    isolated_orchestrator, fetches, monkeypatch
+):
+    _, responses = fetches
+    responses["https://public.test/via-proxy"] = _response(peer="10.0.0.8")
+    monkeypatch.setenv("HTTPS_PROXY", "http://10.0.0.8:3128")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+
+    result = isolated_orchestrator.add_from_url("https://public.test/via-proxy", "general", None)
+
+    assert "error" not in result, result
