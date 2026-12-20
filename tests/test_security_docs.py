@@ -2,7 +2,7 @@
 ╭─╴ SECURITY DOCS REGRESSION ╶───────────────────────── v 4.6.0 ─╮
 │                                                                │
 │   Structural + consistency assertions on SECURITY.md,          │
-│   README badges, .github/SECURITY.md pointer, dependabot,      │
+│   README badges, no shadowing SECURITY.md copy, dependabot,    │
 │   and the OpenSSF Best Practices evidence pack.                │
 │                                                                │
 ╰────────────────────────────────────────────────────────────────╯
@@ -15,8 +15,8 @@ Rationale
 ---------
 Public-facing security docs drift silently: a threat-model row references a
 CWE whose fix was later refactored away, a README badge stops linking to the
-right OpenSSF project after a merge, ``.github/SECURITY.md`` gets deleted and
-GitHub's "Report a vulnerability" button falls back to a generic page.
+right OpenSSF project after a merge, or a ``SECURITY.md`` copy in ``.github/``
+takes precedence over the root policy and GitHub's Security tab shows the copy.
 
 These tests are cheap file-level assertions. They do not import
 ``mcp_server`` and do not touch a network — they only enforce the invariants
@@ -272,21 +272,16 @@ def test_readme_openssf_badge_links_back(readme_text: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# .github/SECURITY.md — pointer to root policy
+# No copy in .github/ or docs/ may shadow the root policy
 # ---------------------------------------------------------------------------
 
 
-def test_github_security_md_exists_and_points_to_root() -> None:
-    """GitHub's 'Report a vulnerability' link checks .github/SECURITY.md first."""
-    assert GITHUB_SECURITY_MD.exists(), (
-        f".github/SECURITY.md must exist so GitHub UI resolves to the canonical policy "
-        f"(searched at {GITHUB_SECURITY_MD})"
-    )
-    body = GITHUB_SECURITY_MD.read_text(encoding="utf-8")
-    assert "../SECURITY.md" in body, ".github/SECURITY.md must link back to the root ../SECURITY.md"
-    assert "security/advisories/new" in body, (
-        ".github/SECURITY.md must also surface the private report URL (users may land here directly)"
-    )
+def test_no_security_md_shadows_the_root_policy() -> None:
+    """GitHub shows .github/SECURITY.md before the root one (docs: creating a default
+    community health file, order .github → root → docs, read 2026-12-20). A pointer there
+    hid the threat model and reporting process from the repository's Security tab."""
+    shadows = [p for p in (GITHUB_SECURITY_MD, REPO_ROOT / "docs" / "SECURITY.md") if p.exists()]
+    assert not shadows, f"{shadows} would replace the root SECURITY.md in GitHub's Security tab"
 
 
 # ---------------------------------------------------------------------------
