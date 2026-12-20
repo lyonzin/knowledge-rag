@@ -5011,13 +5011,20 @@ class KnowledgeOrchestrator:
         import requests
         from bs4 import BeautifulSoup
 
-        # Validate URL scheme (only http/https allowed)
-        if not url.startswith(("http://", "https://")):
-            return {"error": "Only http:// and https:// URLs are supported"}
+        from .url_guard import UrlRefused, fetch_public
 
+        # Scheme and host are checked before the request and again at every redirect (SSRF).
         try:
-            response = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0 (knowledge-rag-ingester)"})
+            response = fetch_public(
+                url,
+                requests.get,
+                config.allow_private_urls,
+                timeout=30,
+                headers={"User-Agent": "Mozilla/5.0 (knowledge-rag-ingester)"},
+            )
             response.raise_for_status()
+        except UrlRefused as e:
+            return {"error": str(e)}
         except Exception as e:
             return {"error": f"Failed to fetch URL: {e}"}
 
