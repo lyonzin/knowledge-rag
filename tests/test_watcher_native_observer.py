@@ -29,20 +29,19 @@ def native_watcher(monkeypatch, tmp_path):
     documents.mkdir()
     events: list[tuple[str, str]] = []
     scheduled: list[str] = []
-    watchers = set()
     started = []
     real_observer = server.Observer
     real_dispatch = server.DocumentWatcher.dispatch
-    real_schedule = server.DocumentWatcher._schedule_reindex
 
     def record_dispatch(self, event):
-        watchers.add(self)
         events.append((event.event_type, Path(event.src_path).name))
         real_dispatch(self, event)
 
+    # Record only: a real debounce Timer is a daemon thread that can outlive this test and
+    # print a reindex traceback during interpreter shutdown (fatal on Windows CI). The
+    # debounce itself is covered with PollingObserver in test_watcher_paths.py.
     def record_schedule(self, path):
         scheduled.append(Path(path).name)
-        real_schedule(self, path)
 
     def observer_factory():
         observer = real_observer()
@@ -65,11 +64,6 @@ def native_watcher(monkeypatch, tmp_path):
     yield documents, observer, events, scheduled
     observer.stop()
     observer.join(timeout=5)
-    for watcher in watchers:
-        with watcher._lock:
-            if watcher._timer is not None:
-                watcher._timer.cancel()
-            watcher._pending_paths.clear()
 
 
 def _wait_for(event: tuple[str, str], events: list[tuple[str, str]]) -> bool:
