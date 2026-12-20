@@ -6,6 +6,7 @@ probe accepts. The canary tests tear a real segment and fail when a Chroma relea
 
 import os
 import pickle
+import platform
 import shutil
 import subprocess
 import sys
@@ -222,6 +223,12 @@ def test_given_a_torn_pickle_when_probing_real_chroma_then_it_is_a_damaged_segme
     assert _classify(real_index, done) is _Outcome.HNSW, done.stderr[-1500:]
 
 
+@pytest.mark.xfail(
+    sys.platform == "darwin" and platform.machine() == "x86_64",
+    reason="Chroma 1.5.9 x86_64 macOS build counts without loading the HNSW header, so the probe reads it "
+    "as verified: no move happens (safe side), and this damage is not auto-repaired on Intel Macs",
+    strict=True,
+)
 def test_given_an_emptied_hnsw_header_when_probing_real_chroma_then_it_is_a_damaged_segment(real_index):
     _segment_file(real_index, "header.bin").write_bytes(b"")  # the older wording, "Error loading hnsw index"
 
