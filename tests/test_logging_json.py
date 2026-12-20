@@ -201,3 +201,27 @@ class TestGetLogger:
     def test_root_logger_name_returned_as_is(self):
         log = get_logger(ROOT_LOGGER_NAME)
         assert log.name == ROOT_LOGGER_NAME
+
+
+class TestLoggingConfig:
+    """``server.logging`` in config.yaml selects what main() passes to setup_logging."""
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ({"format": "json", "level": "debug"}, ("json", "DEBUG")),
+            ({}, ("text", "INFO")),
+            ({"format": "xml", "level": "LOUD"}, ("text", "INFO")),
+            ({"format": 5, "level": 5}, ("text", "INFO")),
+        ],
+    )
+    def test_given_a_logging_section_when_config_loads_then_only_valid_format_and_level_are_kept(
+        self, monkeypatch, raw, expected
+    ):
+        from mcp_server import config as config_module
+
+        monkeypatch.setattr(config_module, "_yaml", {"server": {"logging": raw}})
+
+        loaded = config_module.Config()
+
+        assert (loaded.log_format, loaded.log_level) == expected

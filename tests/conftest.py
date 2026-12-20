@@ -45,6 +45,19 @@ if sys.platform == "win32":
 
 
 @pytest.fixture(autouse=True)
+def _cancel_watcher_debounce_timers():
+    """Cancel watcher debounce timers a test left armed.
+
+    The production debounce is 10 s; a timer armed near the end of the run fires
+    while the interpreter shuts down, and its traceback on stderr is fatal on Windows.
+    """
+    yield
+    for thread in threading.enumerate():
+        if isinstance(thread, threading.Timer) and getattr(thread.function, "__name__", "") == "_do_reindex":
+            thread.cancel()
+
+
+@pytest.fixture(autouse=True)
 def _release_writer_claim():
     """A test that claims data_dir or its index access (main() does) must not leave them to the next one.
 
