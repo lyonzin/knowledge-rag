@@ -24,6 +24,7 @@ Anything requiring the attacker to already own the local filesystem is **out of 
 | Symlink escape or directory cycles during discovery | CWE-59 | Check resolved walk roots, child directories, and file candidates against the corpus root; track visited directories to terminate cycles. Links contained within the corpus remain supported. | Current unreleased audit fixes; the previous v4.6.0 claim was not backed by active integration tests |
 | Bearer auth was declared but never enforced — operators believed the SSE/HTTP transport was protected when it was not | CWE-287 | Stdlib ASGI middleware (`security.BearerAuthMiddleware`) enforces `Authorization: Bearer <token>` with `hmac.compare_digest` (constant-time). Returns `401 + WWW-Authenticate: Bearer realm="knowledge-rag"` on missing/wrong tokens. `lifespan`/`websocket` scopes pass through. Empty token → `WARN "bearer auth disabled"` (backwards compatible for pre-4.6 users who set the field but had never really been protected). | v4.6.0 |
 | Prompt injection through externally sourced content | OWASP **LLM01:2025** | `add_from_url` neutralizes a finite set of known control-token sentinels before wrapping the stored document in a provenance fence. Parsing preserves detected provenance on documents and chunks. Ordinary files without that marker are not automatically rewritten. These measures do not reliably detect arbitrary instructions or make retrieved text trustworthy; the consuming client must treat retrieved content as data. | URL sanitization v4.6.0; parser propagation verified by the current audit |
+| Server-side request forgery through `add_from_url` | CWE-918 / OWASP **API7:2023** | `mcp_server/url_guard.py` resolves the host and refuses it when any address is loopback, private, link-local (cloud metadata), reserved or multicast; redirects are followed by hand (max 5) and every hop is checked; the address the socket actually reached is checked before the body is read (DNS rebinding). `server.allow_private_urls: true` opts out for intranet pages | v5.3.0 |
 | Sensitive data indexed by accident | (design — allowlist) | Discovery uses configured supported extensions/filenames and exclusion patterns. This is not a secret scanner: a supported `.json`, `.yaml`, `.txt`, or hidden `.md` file can contain credentials. Keep sensitive material outside the corpus or explicitly exclude it, and do not publish index data. | v4.0+ |
 | Rate limiting on MCP endpoints | CWE-770 (partial) | A sliding-window counter in `mcp_server/ratelimit.py` bounds tool calls to `requests_per_minute + burst` in the window. All clients currently share the same `default` bucket. Disabled by default. | v4.0+ |
 | Supply chain — PyPI publish credential theft | CWE-1104 | **PyPI Trusted Publishing via OIDC** (`id-token: write` in `.github/workflows/release.yml`, `pypa/gh-action-pypi-publish@release/v1`). No long-lived token is used to publish to PyPI. Long-lived secrets that remain: `NPM_TOKEN` (npm publish) and `PYPI_API_TOKEN` (only for yanking a broken release, which OIDC cannot do). The README chart uses the workflow's own token. | v4.0+ |
@@ -41,11 +42,10 @@ Anything requiring the attacker to already own the local filesystem is **out of 
 
 | Version | Status |
 |---|---|
-| Latest published 5.2.x release | Current maintenance line; check release notes for the fixes actually included |
+| Latest published 5.3.x release | Current maintenance line; check release notes for the fixes actually included |
 | Unreleased branches / pull requests | Under review; not a released security guarantee |
-| 5.1.x | Security patches for 30 days after the [v5.2.0 release](https://github.com/lyonzin/knowledge-rag/releases/tag/v5.2.0) is published |
-| 5.0.x | Its existing security patch window ends on 2026-12-14 |
-| 4.11.x | Its existing security patch window ends on 2026-12-05 |
+| 5.2.x | Security patches for 30 days after the [v5.3.0 release](https://github.com/lyonzin/knowledge-rag/releases/tag/v5.3.0) is published |
+| 5.1.x | Its existing security patch window ends on 2026-12-28 |
 | Older releases | Unsupported; upgrade to the maintained release |
 
 When a new minor or major version ships, the previous release line gets a final 30-day security patch window and is then unsupported. A subsequent release does not shorten a window already announced. The version embedded in a development branch does not prove that its fixes have been published. Consult [releases](https://github.com/lyonzin/knowledge-rag/releases) and the associated changelog.
