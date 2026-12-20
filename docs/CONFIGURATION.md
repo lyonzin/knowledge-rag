@@ -176,7 +176,7 @@ With `category_mappings` defined, a query like `search_knowledge(query="privileg
 | `server.metrics.enabled` | `false` | Enable Prometheus `/metrics` endpoint |
 | `server.metrics.port` | `9179` | Port for metrics scraping |
 
-In stdio mode (default), HTTP host, port, and bearer authentication do not apply. Rate limiting and optional metrics still apply. SSE/HTTP mode auto-enables the single-instance lock. The separate metrics endpoint currently binds to `0.0.0.0` and does not use MCP bearer authentication.
+In stdio mode (default), HTTP host, port, and bearer authentication do not apply. Rate limiting and optional metrics still apply. SSE/HTTP mode auto-enables the single-instance lock. The separate metrics endpoint binds `server.host` (default `127.0.0.1`) and does not use MCP bearer authentication.
 
 #### Paths
 

@@ -126,7 +126,7 @@ Release integrity:
 - **Enable rate limiting** for any deployment reachable off `localhost` (`server.rate_limit.enabled: true` in `config.yaml`).
 - **Review `add_from_url` sources** — token neutralization is a limited mitigation, not a prompt-injection prevention guarantee. HTTP(S) URL fetching is not a network-isolation boundary.
 - **Prefer `stdio` transport** for single-user local usage. For a network deployment, set `server.auth.bearer_token` and apply appropriate TLS and access controls.
-- **Treat the metrics endpoint separately** — it currently binds to `0.0.0.0` and does not inherit MCP bearer authentication. Enable and expose it deliberately.
+- **Treat the metrics endpoint separately** — it binds `server.host` (loopback by default) and does not inherit MCP bearer authentication. Enable and expose it deliberately.
 - **Do not disable TLS verification** on the fetch path — the URL loader defaults to strict verification for a reason.
 
 ---

@@ -168,8 +168,12 @@ def instrument(tool_name: str) -> Callable[..., Callable[..., Any]]:
     return decorator
 
 
-def start_metrics_server(port: int) -> None:
-    """Start a lightweight HTTP server for Prometheus metrics scraping."""
+def start_metrics_server(port: int, host: str = "127.0.0.1") -> None:
+    """Start a lightweight HTTP server for Prometheus metrics scraping.
+
+    The endpoint has no authentication, so it binds the same host as the MCP
+    server (``server.host``) instead of every interface.
+    """
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
     class _Handler(BaseHTTPRequestHandler):
@@ -187,7 +191,7 @@ def start_metrics_server(port: int) -> None:
         def log_message(self, format: str, *args: Any) -> None:
             pass
 
-    server = HTTPServer(("0.0.0.0", port), _Handler)
+    server = HTTPServer((host, port), _Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    print(f"[METRICS] Prometheus endpoint at http://0.0.0.0:{port}/metrics", file=sys.stderr)
+    print(f"[METRICS] Prometheus endpoint at http://{host}:{port}/metrics", file=sys.stderr)

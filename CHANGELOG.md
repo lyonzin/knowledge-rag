@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Unreleased
 
+**Security:**
+
+- The Prometheus `/metrics` endpoint now binds `server.host` (default `127.0.0.1`) instead of every interface. It has no authentication, so turning metrics on no longer exposes it to the network while the MCP server itself is loopback-only. If you scrape it from another machine, set `server.host` to the interface you serve on (for example `0.0.0.0` with a bearer token), as you already do for the MCP endpoint.
+
 **Fixed:**
 
 - Hybrid search with the reranker off now returns chunks with equal fused scores in a fixed order. Before, the candidates came from a set union and were sorted by RRF score alone, so the order among ties, top-1 included, followed set iteration order and changed with `PYTHONHASHSEED` between processes. Ties now break by chunk id.
