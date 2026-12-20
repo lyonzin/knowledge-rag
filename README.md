@@ -1,6 +1,6 @@
 <p align="center">
   <img
-    src="./assets/knowledge-rag-banner.png"
+    src="https://raw.githubusercontent.com/lyonzin/knowledge-rag/master/assets/knowledge-rag-banner.png"
     alt="knowledge-rag banner: local hybrid RAG for MCP. Documents flow through ingestion (parse, chunk, embed, index), hybrid search (FTS5, BM25, semantic), cross-encoder reranking, and on to the LLM."
     width="100%"
   />
@@ -25,10 +25,10 @@
 [![OpenSSF Best Practices](https://bestpractices.coreinfrastructure.org/projects/13864/badge)](https://bestpractices.coreinfrastructure.org/projects/13864)
 </div>
 
-- **11.1 ms** median uncached hybrid query on CPU, **6.1 ms** on CUDA: 36 queries over 149 chunks on one Windows host, reranker off ([audit](docs/audit-2026-10-03.md#real-cpu-and-nvidia-workload))
-- **0.03 ms** median for a repeated query served from the cache, same workload ([audit](docs/audit-2026-10-03.md#real-cpu-and-nvidia-workload))
-- **75,016 chunks** from 5,889 documents: full rebuild completed in a production reproduction ([v4.8.3](CHANGELOG.md#v483-2026-08-10--critical-hotfix-nuclear-rebuild--smart-reindex-hardening))
-- **1,500+ tests** collected on each of 9 OS × Python CI cells (platform-specific ones skip), 84% line coverage against an 80% floor ([CI run, 2026-11-06](https://github.com/lyonzin/knowledge-rag/actions/runs/42145409731))
+- **11.1 ms** median uncached hybrid query on CPU, **6.1 ms** on CUDA: 36 queries over 149 chunks on one Windows host, reranker off ([audit](https://github.com/lyonzin/knowledge-rag/blob/master/docs/audit-2026-10-03.md#real-cpu-and-nvidia-workload))
+- **0.03 ms** median for a repeated query served from the cache, same workload ([audit](https://github.com/lyonzin/knowledge-rag/blob/master/docs/audit-2026-10-03.md#real-cpu-and-nvidia-workload))
+- **75,016 chunks** from 5,889 documents: full rebuild completed in a production reproduction ([v4.8.3](https://github.com/lyonzin/knowledge-rag/blob/master/CHANGELOG.md#v483-2026-08-10--critical-hotfix-nuclear-rebuild--smart-reindex-hardening))
+- **2,251 tests** passed on Linux × Python 3.13 (37 platform-specific ones skip), 89% line coverage against an 80% floor; the same suite runs on 14 OS × Python CI cells ([CI run, 2026-12-20](https://github.com/lyonzin/knowledge-rag/actions/runs/50615322761))
 
 Install and register with Claude Code (needs Python 3.11+ and Node.js 16+):
 
@@ -131,7 +131,7 @@ Features as of 2026-11-06; star counts as of 2026-12-20. ✅ default: built in a
 
 | Project (stars, license) | MCP server | MCP client | Hybrid | Rerank | Auto re-index | Local emb. |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **knowledge-rag ** | ✅ 13 tools | ✅ | ✅ (+FTS5) | ✅ | ✅ | ✅ |
+| **knowledge-rag** | ✅ 13 tools | ❌ (serves clients) | ✅ (+FTS5) | ✅ | ✅ | ✅ |
 | Dify (163.4k, Dify license) | ✅ | ✅ | ✅ | 🟡 | ✋ sync | ❌ |
 | Open WebUI (161.6k, Open WebUI license) | ❌ | ✅ | 🟡 | 🟡 | ✋ (add-on) | ✅ |
 | Langflow (157.4k, MIT) | ✅ | ✅ | 🧩 | 🧩 | 🧩 (Schedule Trigger) | 🧩 |
