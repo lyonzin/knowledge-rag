@@ -4,6 +4,7 @@ Mocks embeddings and ChromaDB to avoid model downloads in CI.
 """
 
 import ctypes
+import os
 import sys
 import threading
 import uuid
@@ -11,6 +12,21 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+
+# Hypothesis profiles: HYPOTHESIS_PROFILE=ci runs more examples with no
+# deadline (shared runners stall) and prints the reproduction blob of a failure.
+# Hypothesis is optional: some CI jobs install only pytest.
+_HYPOTHESIS_CI_MAX_EXAMPLES = 500
+try:
+    from hypothesis import settings as _hypothesis_settings
+except ImportError:
+    _hypothesis_settings = None
+if _hypothesis_settings is not None:
+    _hypothesis_settings.register_profile(
+        "ci", max_examples=_HYPOTHESIS_CI_MAX_EXAMPLES, deadline=None, print_blob=True
+    )
+    _hypothesis_settings.register_profile("dev")
+    _hypothesis_settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "dev"))
 
 # chromadb sizes its in-process HNSW pool as msvcrt._getmaxstdio() // 5 (102 on
 # Windows) over 64 shards, about one index per shard. A second index in the same

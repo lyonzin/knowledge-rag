@@ -132,10 +132,12 @@ tmp_path_retention_count = 1
 tmp_path_retention_policy = "failed"
 markers = [
     "chaos: failure-injection tests run in nightly workflow only",
+    "benchmark: pytest-benchmark measurements under bench/",
 ]
 # Default: skip chaos tests in regular pytest runs (PR + local).
 # Nightly workflow opts in with `pytest -m chaos`.
-addopts = "-m 'not chaos'"
+# --strict-markers turns a mistyped marker into a collection error.
+addopts = "-m 'not chaos' --strict-markers"
 
 [tool.ruff]
 target-version = "py311"

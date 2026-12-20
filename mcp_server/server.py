@@ -4532,7 +4532,8 @@ class KnowledgeOrchestrator:
         if config.reranker_enabled:
             sorted_results = select_rerank_candidates(list(combined_scores.items()), reranker_k, max_results)
         else:
-            sorted_results = sorted(combined_scores.items(), key=lambda x: x[1]["rrf_score"], reverse=True)[:reranker_k]
+            # Chunk id breaks ties: candidates come from a set, whose order follows PYTHONHASHSEED.
+            sorted_results = sorted(combined_scores.items(), key=lambda x: (-x[1]["rrf_score"], x[0]))[:reranker_k]
 
         # Cross-encoder reranking
         if config.reranker_enabled and sorted_results:

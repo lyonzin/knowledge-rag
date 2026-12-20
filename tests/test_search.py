@@ -1096,10 +1096,9 @@ class TestRerankToggle:
 
         scores = [r["reranker_score"] for r in results]
         assert scores == sorted(scores, reverse=True), f"expected DESC by reranker_score, got {scores}"
-        # And it must NOT match the raw FTS5 hit order (which is chunk_0..chunk_4).
-        assert [r["chunk_index"] for r in results] != list(range(len(results))) or True
-        # Concrete check: chunk_0 (highest FTS5 score, first input) got lowest reranker_score → last.
-        assert results[0]["source"] == "/4", "highest reranker_score should surface last input first"
+        # The spy scores the last FTS5 hit highest, so the order is the reverse
+        # of the raw FTS5 hit order (chunk_0..chunk_4, sources /0../4).
+        assert [r["source"] for r in results] == ["/4", "/3", "/2", "/1", "/0"]
 
 
 class TestMmrWithReranker:
