@@ -566,7 +566,7 @@ All install methods, GPU setup and troubleshooting for each client: [docs/INSTAL
 ### Architecture
 
 ```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 260, "nodeSpacing": 28, "rankSpacing": 44}, "themeVariables": {"fontSize": "15px"}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 40}}}%%
 flowchart TB
     subgraph CLIENTS["MCP clients"]
         direction LR
@@ -588,10 +588,8 @@ flowchart TB
             T1(["stdio<br/>one client"])
             T2(["Streamable HTTP · SSE<br/>many clients on 127.0.0.1"])
             G["/health · /readyz<br/>bearer token · rate limit<br/>/metrics · opt-in"]
-            TS["search_knowledge<br/>search_similar · get_document"]
-            TW["add_document · update_document<br/>remove_document · add_from_url"]
-            TI["reindex_documents<br/>get_reindex_status"]
-            TD["list_documents · list_categories<br/>get_index_stats · evaluate_retrieval"]
+            TS["13 MCP tools<br/>search · add · update · remove<br/>reindex · stats · evaluate"]
+            T1 & T2 --> TS
             T2 -.- G
         end
 
@@ -614,7 +612,7 @@ flowchart TB
         end
 
         subgraph INGEST["Ingestion pipeline"]
-            direction LR
+            direction TB
             I1["documents/ watcher<br/>10 s debounce"]
             I2["add_from_url<br/>URL guard · SSRF"]
             I3["35 format parsers<br/>Markdown · PDF · Office<br/>code · IaC"]
@@ -652,7 +650,7 @@ flowchart TB
     class CLIENTS,FOLLOWERS,SERVER,ENTRY,QUERY,INGEST,STORE lane
 
     class C1,C2,C3,C4,F1 client
-    class T1,T2,TS,TW,TI,TD entry
+    class T1,T2,TS entry
     class Q1,Q2,Q4,Q5,Q6,Q7,Q8,Q9 query
     class I1,I2,I3,I4,I5,I6 ingest
     class S1,S2,S3 store
