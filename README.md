@@ -127,26 +127,26 @@ Workload: `scripts/audit_retrieval.py` indexing 7 public repository documents (1
 
 ## How knowledge-rag compares to other RAG projects
 
-Features as of 2026-11-06; star counts as of 2026-12-20. ✅ default: built in and on by default. 🟡 opt-in: built in, off until you enable it. ☑️ available, default state not compared. 🧩 component: a library piece you assemble yourself. ❌ not built in: absent from the code, needing an external provider (local embeddings column), or not found in code or docs. ✋ manual: you start it yourself. Words in parentheses name the mechanism.
+Features as of 2026-11-06; star counts as of 2026-12-20. ✅ default: built in and on by default. 🟡 opt-in: built in, off until you enable it. ✅ available, default state not compared. 🧩 component: a library piece you assemble yourself. ❌ not built in: absent from the code, needing an external provider (local embeddings column), or not found in code or docs. ✋ manual: you start it yourself. Words in parentheses name the mechanism.
 
 | Project (stars, license) | MCP server | MCP client | Hybrid | Rerank | Auto re-index | Local emb. |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **knowledge-rag (318, MIT)** | ✅ 13 tools | ❌ | ✅ (+FTS5 🟡) | ✅ | ✅ | ☑️ |
-| Dify (163.4k, Dify license) | ☑️ | ☑️ | ☑️ | 🟡 | ✋ sync | ❌ |
-| Open WebUI (161.6k, Open WebUI license) | ❌ | ☑️ | 🟡 | 🟡 | ✋ (add-on) | ☑️ |
-| Langflow (157.4k, MIT) | ☑️ | ☑️ | 🧩 | 🧩 | 🧩 (Schedule Trigger) | 🧩 |
-| LangChain (151.0k, MIT) | ❌ | ☑️ | 🧩 | 🧩 | 🧩 (indexing API) | 🧩 |
-| RAGFlow (95.7k, Apache-2.0) | ☑️ | ☑️ | ✅ | 🟡 | ☑️ connectors | ❌ |
-| AnythingLLM (69.4k, MIT) | ❌ | ☑️ | ❌ | 🟡 | 🟡 (beta, per file, hourly) | ☑️ |
-| Serviette, ex pathwaycom/llm-app (58.6k, MIT) | ❌ | ❌ | 🟡 | 🟡 | ✅ | ☑️ |
-| PrivateGPT (57.7k, Apache-2.0) | ❌ | ☑️ | 🟡 (Qdrant) | ❌ | 🟡 (CLI --watch) | ❌ |
-| LlamaIndex (53.3k, MIT) | ❌ | ☑️ | 🧩 | 🧩 | 🧩 (refresh_ref_docs) | ❌ |
+| **knowledge-rag ** | ✅ 13 tools | ❌ | ✅ (+FTS5 🟡) | ✅ | ✅ | ✅ |
+| Dify (163.4k, Dify license) | ✅ | ✅ | ✅ | 🟡 | ✋ sync | ❌ |
+| Open WebUI (161.6k, Open WebUI license) | ❌ | ✅ | 🟡 | 🟡 | ✋ (add-on) | ✅ |
+| Langflow (157.4k, MIT) | ✅ | ✅ | 🧩 | 🧩 | 🧩 (Schedule Trigger) | 🧩 |
+| LangChain (151.0k, MIT) | ❌ | ✅ | 🧩 | 🧩 | 🧩 (indexing API) | 🧩 |
+| RAGFlow (95.7k, Apache-2.0) | ✅ | ✅ | ✅ | 🟡 | ✅ connectors | ❌ |
+| AnythingLLM (69.4k, MIT) | ❌ | ✅ | ❌ | 🟡 | 🟡 (beta, per file, hourly) | ✅ |
+| Serviette, ex pathwaycom/llm-app (58.6k, MIT) | ❌ | ❌ | 🟡 | 🟡 | ✅ | ✅ |
+| PrivateGPT (57.7k, Apache-2.0) | ❌ | ✅ | 🟡 (Qdrant) | ❌ | 🟡 (CLI --watch) | ❌ |
+| LlamaIndex (53.3k, MIT) | ❌ | ✅ | 🧩 | 🧩 | 🧩 (refresh_ref_docs) | ❌ |
 | LightRAG (41.2k, MIT) | ❌ | ❌ | ❌ | 🟡 (API) | ✋ scan | ❌ |
-| Quivr 2 (39.7k, MIT) | ☑️ | ❌ | ☑️ | 🟡 (paid service) | ☑️ scheduled feeds | ☑️ |
-| Khoj (38.5k, AGPL-3.0) | ❌ | ☑️ | ❌ | 🟡 | ☑️ via clients, every 10 min | ☑️ |
+| Quivr 2 (39.7k, MIT) | ✅ | ❌ | ✅ | 🟡 (paid service) | ✅ scheduled feeds | ✅ |
+| Khoj (38.5k, AGPL-3.0) | ❌ | ✅ | ❌ | 🟡 | ✅ via clients, every 10 min | ✅ |
 | GraphRAG (37.2k, MIT) | ❌ | ❌ | ❌ | ❌ | ✋ (graphrag update) | ❌ |
-| Onyx (33.9k, MIT CE + EE) | ☑️ | ☑️ | ✅ | ❌ removed in 2026 | ☑️ connectors | ☑️ |
-| FastGPT (30.2k, FastGPT license) | ☑️ | ☑️ | ☑️ | ☑️ with a rerank model | 🟡 (daily sync) | ❌ |
+| Onyx (33.9k, MIT CE + EE) | ✅ | ✅ | ✅ | ❌ removed in 2026 | ✅ connectors | ✅ |
+| FastGPT (30.2k, FastGPT license) | ✅ | ✅ | ✅ | ✅ with a rerank model | 🟡 (daily sync) | ❌ |
 
 | Project | Type | Needs for first answer | Formats |
 | --- | --- | --- | --- |
