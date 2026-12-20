@@ -13,8 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-### Unreleased
+### v5.3.0 (2026-12-20) — Every session can use the index, SSRF-safe add_from_url and a non-root Docker image
 
+**Upgrade note:** Stdio sessions that start while another process owns the index now forward their tool calls to it instead of refusing; `KNOWLEDGE_RAG_FOLLOWER_MODE=refuse` restores the refusal. `add_from_url` now refuses loopback, private and link-local addresses; set `server.allow_private_urls: true` to index pages on your own network. The Docker image runs as uid 10001: on Linux, `chown -R 10001:10001` the bind-mounted `documents` and `data` directories once, or keep the old behavior with `docker run --user 0`. `/metrics` now binds `server.host`.
 **Security:**
 
 - The Prometheus `/metrics` endpoint now binds `server.host` (default `127.0.0.1`) instead of every interface. It has no authentication, so turning metrics on no longer exposes it to the network while the MCP server itself is loopback-only. If you scrape it from another machine, set `server.host` to the interface you serve on (for example `0.0.0.0` with a bearer token), as you already do for the MCP endpoint.

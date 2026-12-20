@@ -171,6 +171,10 @@ _CWE_ANCHORS: dict[str, tuple[Path, str]] = {
         REPO_ROOT / ".github" / "workflows" / "release.yml",
         r"id-token:\s*write",
     ),
+    "CWE-918": (
+        REPO_ROOT / "mcp_server" / "url_guard.py",
+        r"def\s+fetch_public",
+    ),
     "CWE-78": (
         REPO_ROOT / ".pre-commit-config.yaml",
         r"ruff",  # bandit runs in Quality Gate; ruff is the always-present hook.
