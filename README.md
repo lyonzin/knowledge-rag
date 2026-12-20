@@ -563,132 +563,125 @@ All install methods, GPU setup and troubleshooting for each client: [docs/INSTAL
 4. **Answer.** Results go back to the MCP client with the file path, chunk index, snippet and scores. The client's model writes the answer; knowledge-rag never calls an LLM.
 5. **Serve.** Over stdio for one client, or as one Streamable HTTP or SSE server for many. HTTP mode answers health probes first, then checks the bearer token. Every tool call passes through the optional rate limiter and metrics. `config.yaml` and five presets configure all of it.
 
-<details>
-<summary><b>Architecture diagram</b></summary>
+### Architecture
 
 ```mermaid
 flowchart TB
     subgraph CLIENTS["MCP clients"]
         direction LR
-        C1[Claude Code]
-        C2[Claude Desktop]
-        C3[Cursor]
-        C4[Windsurf]
-        C5[VS Code · other stdio or HTTP clients]
+        C1["Claude Code<br/>Claude Desktop"]
+        C2["OpenAI Codex"]
+        C3["Cursor · VS Code<br/>Windsurf · Zed"]
+        C4["Gemini CLI · Cline · Amp<br/>any MCP client"]
     end
 
-    subgraph TRANSPORT["Transport"]
-        T1[stdio<br/>1 process per client]
-        T2[Streamable HTTP / SSE<br/>1 server for N clients]
+    subgraph FOLLOWERS["Other sessions on the same data_dir"]
+        F1["Follower process<br/>forwards every tool call<br/>127.0.0.1 · random bearer token"]
     end
 
-    subgraph MIDDLEWARE["ASGI middleware (HTTP transports)"]
-        M1[HealthMiddleware<br/>/health · /healthz · /readyz]
-        M2[BearerAuthMiddleware<br/>constant-time compare]
+    subgraph SERVER["knowledge-rag · one owner process per data_dir"]
+        direction TB
+
+        subgraph ENTRY["Transport · 13 MCP tools"]
+            direction LR
+            T1(["stdio<br/>one client"])
+            T2(["Streamable HTTP · SSE<br/>many clients on 127.0.0.1"])
+            G["/health · /readyz<br/>bearer token · rate limit<br/>/metrics · opt-in"]
+            TS["search_knowledge<br/>search_similar · get_document"]
+            TW["add_document · update_document<br/>remove_document · add_from_url"]
+            TI["reindex_documents<br/>get_reindex_status"]
+            TD["list_documents · list_categories<br/>get_index_stats · evaluate_retrieval"]
+            T2 -.- G
+        end
+
+        subgraph QUERY["Retrieval pipeline"]
+            direction LR
+            Q1["Query cache<br/>LRU 100 · 5 min"]
+            Q2{{"Router"}}
+            Q3["FTS5 fast path<br/>IDs · CVEs · hashes<br/>opt-in"]
+            Q4["BM25<br/>in-memory index"]
+            Q5["Vector search<br/>ChromaDB HNSW"]
+            Q6["Weighted RRF<br/>hybrid_alpha 0.3"]
+            Q7["Cross-encoder rerank<br/>ms-marco-MiniLM-L-6-v2"]
+            Q8["MMR diversity<br/>λ 0.7"]
+            Q9["Results<br/>source · chunk_index<br/>scores · snippet"]
+            Q1 -->|miss| Q2
+            Q2 -->|identifier| Q3
+            Q2 --> Q4 & Q5
+            Q4 & Q5 --> Q6 --> Q7 --> Q8 --> Q9
+            Q3 --> Q9
+        end
+
+        subgraph INGEST["Ingestion pipeline"]
+            direction LR
+            I1["documents/ watcher<br/>10 s debounce"]
+            I2["add_from_url<br/>URL guard · SSRF"]
+            I3["35 format parsers<br/>Markdown · PDF · Office<br/>code · IaC"]
+            I4["Chunker<br/>## sections or<br/>1,000 chars / 200 overlap"]
+            I5["SHA-256 dedup"]
+            I6["FastEmbed ONNX<br/>bge-small-en-v1.5 · 384-d<br/>CPU · CUDA · DirectML"]
+            I1 & I2 --> I3 --> I4 --> I5 --> I6
+        end
+
+        subgraph STORE["Local storage · data_dir"]
+            direction LR
+            S1[("ChromaDB<br/>vectors + metadata")]
+            S2[("SQLite FTS5<br/>lexical index")]
+            S3[("index_metadata.json<br/>file state")]
+            S4["Startup probe · auto-repair · 3 backups<br/>full rebuild in staging → validated swap"]
+        end
+
+        ENTRY -->|search| QUERY
+        ENTRY -->|write · reindex| INGEST
+        INGEST -->|chunks + embeddings| STORE
+        QUERY <-.->|read| STORE
     end
 
-    subgraph MCP["13 MCP tools (contract checked in CI)"]
-        W[Tool wrappers<br/>optional rate limit · metrics]
-        MT1[search_knowledge]
-        MT2[get_document · search_similar]
-        MT3[add_document · add_from_url · update · remove]
-        MT4[reindex_documents · get_reindex_status]
-        MT5[list_documents · list_categories · get_index_stats · evaluate_retrieval]
-    end
+    CLIENTS ==>|"MCP request"| ENTRY
+    F1 -.->|"owner link"| ENTRY
+    QUERY ==>|"MCP response · the client's LLM writes the answer"| CLIENTS
 
-    subgraph SEARCH["Retrieval pipeline"]
-        QC[Query cache<br/>LRU 100 · 5-min TTL]
-        R[Query router<br/>regex, FTS5 fast path only]
-        F[FTS5 fast path<br/>opt-in lexical retrieval]
-        H[Hybrid search]
-        BM[BM25<br/>inverted index]
-        SE[Vector search<br/>FastEmbed ONNX, lazy-loaded]
-        RRF[Weighted reciprocal rank fusion]
-        CE[Cross-encoder rerank<br/>MiniLM-L-6-v2]
-    end
+    classDef client fill:#0969da,stroke:#0550ae,color:#ffffff
+    classDef entry fill:#8250df,stroke:#6639ba,color:#ffffff
+    classDef query fill:#1a7f37,stroke:#116329,color:#ffffff
+    classDef ingest fill:#bc4c00,stroke:#953800,color:#ffffff
+    classDef store fill:#57606a,stroke:#424a53,color:#ffffff
+    classDef note fill:#eaeef2,stroke:#8c959f,color:#24292f,stroke-dasharray: 4 3
 
-    subgraph STORAGE["Local storage (data_dir)"]
-        CH[ChromaDB<br/>vectors + metadata<br/>WAL with HTTP transports]
-        FT[SQLite FTS5<br/>lexical index<br/>WAL + busy timeout]
-        MD[index_metadata.json<br/>durable state]
-    end
-
-    subgraph INGEST["Document ingestion"]
-        FS[documents/ folder]
-        WD[Watcher<br/>10 s debounce]
-        PA[Format parsers<br/>MD · PDF · DOCX · code · IaC · IPYNB]
-        CK[Chunker<br/>Markdown sections · 1,000-char windows]
-        EM[FastEmbed ONNX<br/>default bge-small-en-v1.5, 384-d]
-        DD[SHA-256 dedup]
-        SW[Staging rebuild<br/>rollback on handled publication failure]
-    end
-
-    subgraph OBS["Observability (opt-in)"]
-        PM[Prometheus /metrics<br/>separate port, HTTP transports]
-        LG[Structured JSON logs]
-        HC[Health payload<br/>version · uptime · cache stats]
-    end
-
-    subgraph CFG["Configuration"]
-        YM[config.yaml<br/>+ 5 presets]
-    end
-
-    CLIENTS -->|MCP over stdio| T1
-    CLIENTS -.->|MCP over HTTP| T2
-    T1 --> W
-    T2 --> M1 --> M2 --> W
-    W --> MT1 & MT2 & MT3 & MT4 & MT5
-
-    MT1 --> QC
-    QC -->|cache miss| R
-    R -->|identifier-like| F
-    R -->|everything else| H
-    H --> BM
-    H --> SE
-    F --> FT
-    BM --> CH
-    SE --> CH
-    BM --> RRF
-    SE --> RRF
-    RRF --> CE
-    CE --> QC
-
-    MT2 --> CH
-    MT3 --> INGEST
-    MT4 --> SW
-    MT5 --> CH
-
-    FS --> WD --> PA
-    PA --> CK --> DD --> EM --> CH
-    SW -.->|validated swap| CH
-    SW -.-> FT
-    CH -.-> MD
-
-    W -.->|instrumented| PM
-    W -.->|logs| LG
-    M1 --> HC
-
-    YM -.-> SEARCH
-    YM -.-> STORAGE
-    YM -.-> OBS
-    YM -.-> MIDDLEWARE
-
-    classDef client fill:#3776AB,stroke:#1e5a8a,color:#fff
-    classDef transport fill:#00A67E,stroke:#006e54,color:#fff
-    classDef middleware fill:#6b46c1,stroke:#4c1d95,color:#fff
-    classDef storage fill:#4b5563,stroke:#1f2937,color:#fff
-    classDef obs fill:#dc2626,stroke:#7f1d1d,color:#fff
-    classDef ingest fill:#b45309,stroke:#78350f,color:#fff
-
-    class C1,C2,C3,C4,C5 client
-    class T1,T2 transport
-    class M1,M2 middleware
-    class CH,FT,MD storage
-    class PM,LG,HC obs
-    class FS,WD,PA,CK,EM,DD,SW ingest
+    class C1,C2,C3,C4,F1 client
+    class T1,T2,TS,TW,TI,TD entry
+    class Q1,Q2,Q4,Q5,Q6,Q7,Q8,Q9 query
+    class I1,I2,I3,I4,I5,I6 ingest
+    class S1,S2,S3 store
+    class G,Q3,S4 note
 ```
 
-</details>
+### One search, end to end
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as You
+    participant C as MCP client<br/>(Claude Code, Codex, Cursor…)
+    participant K as knowledge-rag
+    participant I as Local index<br/>(ChromaDB · FTS5 · BM25)
+    U->>C: Ask a question
+    C->>K: search_knowledge(query)
+    K->>K: Query cache lookup
+    alt Cache hit
+        K-->>C: Cached results
+    else Cache miss
+        K->>I: BM25 + vector search (FTS5 for identifiers)
+        I-->>K: Candidate chunks
+        K->>K: Weighted RRF → cross-encoder rerank → MMR
+        K-->>C: Results: source, chunk_index, scores, snippet
+    end
+    C->>C: The client's LLM writes the answer and cites the sources
+    C-->>U: Answer
+    Note over K,I: Everything here runs locally. knowledge-rag never calls an LLM.
+```
+
+<sub>The diagrams render on GitHub. On PyPI, view them in the <a href="https://github.com/lyonzin/knowledge-rag#how-it-works">README on GitHub</a>.</sub>
 
 Component ownership, memory and concurrency boundaries and the `hybrid_alpha` weights: [docs/ARCHITECTURE.md](https://github.com/lyonzin/knowledge-rag/blob/master/docs/ARCHITECTURE.md).
 
