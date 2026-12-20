@@ -566,6 +566,7 @@ All install methods, GPU setup and troubleshooting for each client: [docs/INSTAL
 ### Architecture
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260, "nodeSpacing": 28, "rankSpacing": 44}, "themeVariables": {"fontSize": "15px"}}}%%
 flowchart TB
     subgraph CLIENTS["MCP clients"]
         direction LR
@@ -647,6 +648,8 @@ flowchart TB
     classDef ingest fill:#bc4c00,stroke:#953800,color:#ffffff
     classDef store fill:#57606a,stroke:#424a53,color:#ffffff
     classDef note fill:#eaeef2,stroke:#8c959f,color:#24292f,stroke-dasharray: 4 3
+    classDef lane fill:transparent,stroke:#8c959f,stroke-width:1px
+    class CLIENTS,FOLLOWERS,SERVER,ENTRY,QUERY,INGEST,STORE lane
 
     class C1,C2,C3,C4,F1 client
     class T1,T2,TS,TW,TI,TD entry
