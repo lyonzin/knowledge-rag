@@ -131,7 +131,7 @@ Features as of 2026-11-06; star counts as of 2026-12-20. ✅ default: built in a
 
 | Project (stars, license) | MCP server | MCP client | Hybrid | Rerank | Auto re-index | Local emb. |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **knowledge-rag ** | ✅ 13 tools | ✅ | ✅ (+FTS5 🟡) | ✅ | ✅ | ✅ |
+| **knowledge-rag ** | ✅ 13 tools | ✅ | ✅ (+FTS5) | ✅ | ✅ | ✅ |
 | Dify (163.4k, Dify license) | ✅ | ✅ | ✅ | 🟡 | ✋ sync | ❌ |
 | Open WebUI (161.6k, Open WebUI license) | ❌ | ✅ | 🟡 | 🟡 | ✋ (add-on) | ✅ |
 | Langflow (157.4k, MIT) | ✅ | ✅ | 🧩 | 🧩 | 🧩 (Schedule Trigger) | 🧩 |
