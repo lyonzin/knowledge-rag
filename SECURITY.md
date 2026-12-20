@@ -26,7 +26,7 @@ Anything requiring the attacker to already own the local filesystem is **out of 
 | Prompt injection through externally sourced content | OWASP **LLM01:2025** | `add_from_url` neutralizes a finite set of known control-token sentinels before wrapping the stored document in a provenance fence. Parsing preserves detected provenance on documents and chunks. Ordinary files without that marker are not automatically rewritten. These measures do not reliably detect arbitrary instructions or make retrieved text trustworthy; the consuming client must treat retrieved content as data. | URL sanitization v4.6.0; parser propagation verified by the current audit |
 | Sensitive data indexed by accident | (design — allowlist) | Discovery uses configured supported extensions/filenames and exclusion patterns. This is not a secret scanner: a supported `.json`, `.yaml`, `.txt`, or hidden `.md` file can contain credentials. Keep sensitive material outside the corpus or explicitly exclude it, and do not publish index data. | v4.0+ |
 | Rate limiting on MCP endpoints | CWE-770 (partial) | A sliding-window counter in `mcp_server/ratelimit.py` bounds tool calls to `requests_per_minute + burst` in the window. All clients currently share the same `default` bucket. Disabled by default. | v4.0+ |
-| Supply chain — PyPI publish credential theft | CWE-1104 | **PyPI Trusted Publishing via OIDC** (`id-token: write` in `.github/workflows/release.yml`, `pypa/gh-action-pypi-publish@release/v1`). No long-lived API tokens on GitHub. | v4.0+ |
+| Supply chain — PyPI publish credential theft | CWE-1104 | **PyPI Trusted Publishing via OIDC** (`id-token: write` in `.github/workflows/release.yml`, `pypa/gh-action-pypi-publish@release/v1`). No long-lived token is used to publish to PyPI. Long-lived secrets that remain: `NPM_TOKEN` (npm publish) and `PYPI_API_TOKEN` (only for yanking a broken release, which OIDC cannot do). The README chart uses the workflow's own token. | v4.0+ |
 | Deserialization of untrusted input | CWE-502 | Only `json.loads` and `yaml.safe_load` are used (`grep -rE "import pickle|yaml\.load\b"` returns empty). `pickle`, `yaml.load` (unsafe), `shelve`, and `marshal` are all absent. | v4.0+ |
 | Command injection via tool arguments | CWE-78 | No `os.system` / `subprocess.run(shell=True)` on user-controlled strings anywhere in `mcp_server/`. Verified by `bandit` (`B605`, `B602`) on every PR. | v4.0+ |
 
@@ -62,10 +62,7 @@ When a new minor or major version ships, the previous release line gets a final 
 
 Use the private reporting form if it is available to your account. Reports are handled in GitHub's security workflow. No external email address is used for reporting.
 
-If you cannot use the GitHub Security Advisory form (rare), open a public
-issue with the label `security-triage` **describing only that you have a
-security concern and how to reach you privately** — do not disclose details
-publicly. The maintainer will contact you to move the report off-issue.
+Private vulnerability reporting is enabled on this repository, so the form above is the only channel. Never post vulnerability details in an issue, pull request or discussion.
 
 When you report, include:
 
@@ -113,7 +110,7 @@ Automated dependency updates:
 
 Release integrity:
 
-- **PyPI Trusted Publishing** (OIDC) — no long-lived API tokens on GitHub.
+- **PyPI Trusted Publishing** (OIDC): publishing to PyPI uses no long-lived token. The remaining long-lived secrets are listed in the table above.
 - Release publishing is triggered by the repository's release workflow. Do not infer signed commits or verified signatures merely from a successful build; inspect the specific release and its available provenance.
 
 ---
