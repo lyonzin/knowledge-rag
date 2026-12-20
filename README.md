@@ -92,7 +92,7 @@ A watcher re-indexes changed files after 10 quiet seconds; full rebuilds fill a 
 <td width="33%" valign="top">
 
 **Tested on every pull request**<br>
-2,294 tests on 9 OS × Python CI cells, an 80% coverage floor, nightly chaos, soak and mutation runs, OpenSSF Best Practices passing. [Built for production](#built-for-production)
+2,294 tests on 14 OS × Python CI cells, an 80% coverage floor, nightly chaos, soak and mutation runs, OpenSSF Best Practices passing. [Built for production](#built-for-production)
 
 </td>
 </tr>
@@ -674,7 +674,7 @@ Each capability says whether it is on by default and links to the test, document
 | Index kept if `documents_dir` is empty or missing | On | — | [test](https://github.com/lyonzin/knowledge-rag/blob/master/tests/test_indexing_integrity.py) |
 | File watcher, 10 s quiet period | On | `KNOWLEDGE_RAG_WATCHER_DISABLED` | [test](https://github.com/lyonzin/knowledge-rag/blob/master/tests/test_watcher_attrib_loop.py) |
 | Rollback on handled publication failures | On | — | [test](https://github.com/lyonzin/knowledge-rag/blob/master/tests/test_publication_integrity.py) |
-| 2,294 tests (collected on 2026-12-20) on 9 OS × Python cells, 80% coverage floor | Every PR | — | [workflow](https://github.com/lyonzin/knowledge-rag/blob/master/.github/workflows/ci.yml) |
+| 2,294 tests (collected on 2026-12-20) on 14 OS × Python cells (Linux, Windows, macOS × 3.11–3.14, plus Linux ARM64 and macOS Intel), 80% coverage floor | Every PR | — | [workflow](https://github.com/lyonzin/knowledge-rag/blob/master/.github/workflows/quality-gate.yml) |
 | MCP tool contract and API surface vs master | Every PR | — | [test](https://github.com/lyonzin/knowledge-rag/blob/master/tests/test_api_surface_gate.py) |
 | Legacy configs and call shapes | Every PR | — | [test](https://github.com/lyonzin/knowledge-rag/blob/master/tests/test_backwards_compat.py) |
 | Performance gate, 10% | Every PR | — | [workflow](https://github.com/lyonzin/knowledge-rag/blob/master/.github/workflows/quality-gate.yml) |
