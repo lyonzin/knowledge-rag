@@ -1,6 +1,6 @@
 # Contributing to knowledge-rag
 
-Thank you for considering contributing! This project is used daily by 70+ companies and teams. Quality is non-negotiable, but the process should still be welcoming and clear.
+Thank you for considering contributing! knowledge-rag is a local MCP RAG server: people point it at their own documents and code, and their agents rely on what it returns. Quality is non-negotiable, but the process should still be welcoming and clear.
 
 This guide explains how to propose changes, what we check, and what to expect from review.
 
@@ -15,8 +15,8 @@ This guide explains how to propose changes, what we check, and what to expect fr
 - [Running tests](#running-tests)
 - [Pull request lifecycle](#pull-request-lifecycle)
 - [Commit message convention](#commit-message-convention)
-- [Publishing a release](#publishing-a-release)
 - [Reporting bugs](#reporting-bugs)
+- [Publishing a release](#publishing-a-release)
 - [Reporting security issues](#reporting-security-issues)
 - [Code of Conduct](#code-of-conduct)
 
@@ -49,12 +49,12 @@ Every PR is automatically evaluated against seven pillars. All must pass before 
 
 | # | Pillar | What it covers | Tools |
 |---|---|---|---|
-| 1 | **Security** | SAST, secrets, dependency CVEs, supply chain | bandit, semgrep, gitleaks, pip-audit, Snyk, CodeQL, Socket |
+| 1 | **Security** | SAST, secrets, dependency CVEs, supply chain | bandit, semgrep, gitleaks, pip-audit, GitHub dependency review, Socket (GitHub app); CodeQL on master and weekly |
 | 2 | **Stability** | Test determinism, coverage trend, flake detection | pytest-rerunfailures, diff-cover patch gate (70%), 80% coverage floor, test count guard |
-| 3 | **Memory Leak** | RSS growth under load, leak isolation | pytest-memray, baseline tests, nightly soak (1h continuous) |
+| 3 | **Memory Leak** | RSS growth under load, leak isolation | psutil RSS baseline tests, nightly soak (50,000 embedding calls under a fixed RSS budget) |
 | 4 | **Versatility** | OS × Python matrix, format matrix, locale matrix, preset matrix | matrix CI on Linux/Windows/macOS × 3.11–3.14, plus Linux ARM64 and macOS Intel on 3.13 |
 | 5 | **Scalability** | Performance regression, concurrent load | bench suite (MRR@5, p50/p95/p99 latency, throughput), perf gate at 10% regression |
-| 6 | **Versioning** | Atomic version sync, API surface stability, CHANGELOG enforcement | pre-commit hook, griffe, conventional commits, backwards-compat tests |
+| 6 | **Versioning** | Atomic version sync, API surface stability, CHANGELOG enforcement | pre-commit hook, `scripts/check_api_surface.py` (AST diff against a baseline), MCP tool contract, conventional PR titles, backwards-compat tests |
 | 7 | **Quality** | Style, types, docstrings, complexity, dead code | ruff, mypy strict, interrogate, radon, vulture |
 
 Your PR runs multiple checks across these seven pillars. Fix failing checks
@@ -75,10 +75,7 @@ pip install -e .
 # Development
 pip install ruff pytest pytest-cov pytest-rerunfailures
 pip install mypy interrogate radon vulture
-pip install pre-commit hypothesis
-
-# Linux/macOS only; memray does not support Windows
-pip install pytest-memray
+pip install pre-commit hypothesis psutil
 
 # Optional (only if you touch benchmarks)
 pip install pytest-benchmark
@@ -109,9 +106,11 @@ pre-commit run --all-files      # run on full repo (occasional manual run)
 ```
 
 Hooks enforced:
-- `ruff check` and `ruff format --check`
+- `ruff` and `ruff-format`
 - `version-sync` — `pyproject.toml` / `mcp_server/__init__.py` / `npm/package.json` must agree
 - `gitleaks` — block secrets in commits
+- `conventional-pre-commit` — commit messages follow Conventional Commits
+- File hygiene: trailing whitespace, end of file, YAML/JSON/TOML syntax, merge-conflict markers, large files, mixed line endings
 
 ---
 
@@ -124,8 +123,8 @@ pytest tests/ -v
 # With coverage
 pytest tests/ -v --cov=mcp_server --cov-report=term-missing
 
-# Memory baseline (slow, requires pytest-memray)
-pytest tests/test_memory_baseline.py -v --memray
+# Memory baseline (RSS measured with psutil; KNOWLEDGE_RAG_SOAK_ITERATIONS=50000 reproduces the nightly soak)
+pytest tests/test_memory_baseline.py -v
 
 # Property-based fuzzing (Hypothesis)
 pytest tests/test_ingestion_property.py -v --hypothesis-show-statistics
@@ -142,11 +141,11 @@ pytest bench/ -v --benchmark-only
 
 1. **Fork + branch** — `feat/<short-desc>` for features, `fix/<issue>-<desc>` for bugs, `docs/<area>` for docs, `chore/<topic>` for chores.
 2. **Open PR early as draft** — visibility helps avoid duplicate work.
-3. **Fill the PR template** — every checkbox in the template is enforced. Mark `N/A` and explain if a section truly does not apply.
+3. **Fill the PR template** — reviewers read every section. Mark `N/A` and explain if a section truly does not apply.
 4. **Pass the 7 Pillars** — green checks across the board.
 5. **Wait for review** — [@lyonzin](https://github.com/lyonzin) reviews every PR line by line, even after green CI. Response time target: 48h on weekdays.
-6. **Address feedback** — push more commits, do not force-push during review (preserves discussion thread).
-7. **Squash merge** — reviewer (or you with permission) squashes with a clean conventional commit message.
+6. **Address feedback** — push more commits so the review thread stays readable. A PR merges only when it is up to date with `master`: when asked, rebase onto `master` and push with `--force-with-lease`.
+7. **Squash merge** — the maintainer squashes with a clean conventional commit message.
 
 ### What gets a fast track
 - Pure docs / typo fixes
@@ -169,7 +168,7 @@ pytest bench/ -v --benchmark-only
 
 ## Commit message convention
 
-We use [Conventional Commits](https://www.conventionalcommits.org/). Enforced via `commitlint` in CI on PR titles and squash messages.
+We use [Conventional Commits](https://www.conventionalcommits.org/). CI checks the PR title, which becomes the squash commit message, and the `conventional-pre-commit` hook checks your local commit messages.
 
 ```
 <type>(<scope>): <short summary>
@@ -179,13 +178,13 @@ We use [Conventional Commits](https://www.conventionalcommits.org/). Enforced vi
 <footer with refs / breaking-change marker>
 ```
 
-Allowed types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `build`, `ci`, `style`.
+Allowed types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `build`, `ci`, `style`, `revert`.
 
-Examples:
-- `feat(server): add semantic_alpha config option`
-- `fix(embeddings): raise loud on load failures`
-- `docs(readme): bump What's New to v3.9.0`
-- `perf(search): use BM25 inverted index for 3x speedup`
+Examples from the project history:
+- `feat(server): let every session on one data directory use the index`
+- `fix(security): refuse non-public addresses in add_from_url`
+- `docs(security): make SECURITY.md describe what the repository actually enforces`
+- `chore(release): v5.3.0`
 
 Breaking changes go in the footer: `BREAKING CHANGE: explanation`.
 
@@ -194,12 +193,16 @@ Breaking changes go in the footer: `BREAKING CHANGE: explanation`.
 ## Reporting bugs
 
 Use the [Bug Report template](https://github.com/lyonzin/knowledge-rag/issues/new?template=bug_report.yml). Required fields:
-- Version (`pip show knowledge-rag` output)
-- Reproduction steps
-- Expected vs actual behavior
-- Logs / stack traces (sanitize secrets)
+- knowledge-rag version (`pip show knowledge-rag` output), install method, Python version and operating system
+- What happened, expected behavior and steps to reproduce
+
+Logs, stack traces and the relevant config are optional but speed up triage. Remove secrets, tokens, personal data and private paths before you paste them.
 
 ## Publishing a release
+
+Releases are cut by the maintainer: a `chore(release): vX.Y.Z` pull request
+bumps the version and the changelog, and the maintainer publishes the GitHub
+release after it merges. Contributors do not need to do anything here.
 
 Keep `pyproject.toml`, `mcp_server/__init__.py`, and `npm/package.json` on the
 same version, update the changelog, and pass the complete CI matrix before
@@ -220,7 +223,10 @@ PyPI, NPM, and `ghcr.io/lyonzin/knowledge-rag`. A successful GitHub release or
 PyPI upload does not prove that NPM or Docker publication succeeded. If one
 channel fails, inspect that job and retry only the failed jobs after fixing
 the cause; do not overwrite an already published package version. Historical
-versions are not yanked or deprecated as part of a normal release.
+versions are not yanked or deprecated as part of a normal release. A
+`YANKS: vX.Y.Z — reason` line in the release body yanks that version on PyPI
+and deprecates it on NPM; those two steps are the only users of the
+`PYPI_API_TOKEN` and `NPM_TOKEN` secrets.
 
 ---
 

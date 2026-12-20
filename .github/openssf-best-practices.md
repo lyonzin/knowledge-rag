@@ -12,7 +12,7 @@ The badge is a project self-assessment, not an independent code audit or a guara
 | License and contribution process | `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CODEOWNERS` | File presence does not prove that every contribution received review |
 | User and interface documentation | `README.md`, `docs/INSTALLATION.md`, `docs/CONFIGURATION.md`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/TROUBLESHOOTING.md` | Examples must match the installed version and callable tool arguments |
 | Versioning and release notes | `scripts/check_version_sync.py`, `scripts/check_changelog.py`, `CHANGELOG.md` | A branch version is not proof that a release was published |
-| Private vulnerability reporting | `SECURITY.md`, `.github/SECURITY.md`, GitHub's private reporting form | A GitHub noreply email address is not a reporting mailbox |
+| Private vulnerability reporting | `SECURITY.md` (root only, so GitHub's Security tab shows the full policy), GitHub's private reporting form | A GitHub noreply email address is not a reporting mailbox |
 | Automated tests | `tests/`, `.github/workflows/quality-gate.yml` (test matrix) | Test count, skips, and expected failures do not prove that a mitigation is integrated |
 | Static and dependency checks | `quality-gate.yml`, `security.yml`, `dependabot.yml`, `.github/gitleaks.toml` | Inspect the actual run and documented exceptions; scanner availability does not prove that all findings were fixed |
 | Release publishing | `.github/workflows/release.yml` | OIDC publishing is distinct from signed Git tags, reproducible builds, and release-specific attestations |
