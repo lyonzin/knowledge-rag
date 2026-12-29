@@ -27,13 +27,19 @@ ignore_args=(--ignore-vuln CVE-2026-45829 --ignore-vuln CVE-2026-45830 --ignore-
 #     chromadb): no release with a fix as of 2026-12-19. chromadb calls
 #     orjson only in its HTTP client/server; knowledge-rag uses the
 #     embedded PersistentClient, which made zero orjson calls in a
-#     trapped add/update/query/delete/count run. Expires 2027-01-31:
-#     after that date this script fails until someone re-checks.
+#     trapped add/update/query/delete/count run.
+#   CVE-2026-137940 (pillow 13.0.0, transitive via fastembed and
+#     python-pptx): fix merged upstream for 13.1.0, not released as of
+#     2026-12-29. It crashes ImageMath integer division and modulo; no
+#     resolved dependency outside Pillow references ImageMath.
+# The orjson and pillow exceptions expire on 2027-01-31: after that date
+# this script fails until someone re-checks.
 if [[ "$(date -u +%F)" > "2027-01-31" ]]; then
-  echo "::error::orjson advisory exceptions expired on 2027-01-31; re-check PyPI for a fixed orjson and update or remove them"
+  echo "::error::orjson and pillow advisory exceptions expired on 2027-01-31; re-check PyPI for fixed releases and update or remove them"
   exit 1
 fi
 ignore_args+=(--ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406)
+ignore_args+=(--ignore-vuln CVE-2026-137940)
 for id in ${IGNORE_AUDIT_IDS:-}; do
   ignore_args+=(--ignore-vuln "$id")
 done
