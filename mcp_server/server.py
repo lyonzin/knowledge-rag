@@ -2218,8 +2218,13 @@ class KnowledgeOrchestrator:
                 batch_size = 500
                 # Retry starts from a clean corpus after any partial load/build.
                 self.bm25_index._reset_corpus()
+                # Page by id, not by OFFSET: OFFSET re-reads every skipped row,
+                # which made this loop quadratic in the collection size (GH #316).
+                ids = self.collection.get(include=[])["ids"]
                 for offset in range(0, count, batch_size):
-                    batch = self.collection.get(include=["documents"], limit=batch_size, offset=offset)
+                    page_ids = ids[offset : offset + batch_size]
+                    # Chroma rejects an empty id list; no ids left is an empty page.
+                    batch = self.collection.get(ids=page_ids, include=["documents"]) if page_ids else {}
                     if not batch.get("ids"):
                         # GH #316: an empty page mid-build used to return silently,
                         # leaving ``_bm25_initialized=False`` with no log. The whole

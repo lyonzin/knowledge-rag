@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+### Unreleased
+
+**Fixed:**
+
+- Building the BM25 keyword index at startup, and rebuilding it after a write on an index above 20,000 chunks, no longer slows down with the square of the index size. The build paged through Chroma with `OFFSET`, and every page re-read all the rows before it. It now lists the chunk ids once and reads the texts by id, 500 at a time. On a synthetic on-disk index of 99,667 chunks, two server starts each took 22.1 s and 32.2 s to build before, and 6.6 s and 7.6 s now; one of 431,667 chunks builds in 36.0 s. Keyword scores, result order and the tools are unchanged. The v5.2.0 note that the keyword channel is ready "seconds after startup" did not hold for large indexes: the reporter measured 4 min 28 s on 432,000 chunks (#316).
+
+---
+
 ### v5.3.0 (2026-12-20) — Every session can use the index, SSRF-safe add_from_url and a non-root Docker image
 
 **Upgrade note:** Stdio sessions that start while another process owns the index now forward their tool calls to it instead of refusing; `KNOWLEDGE_RAG_FOLLOWER_MODE=refuse` restores the refusal. `add_from_url` now refuses loopback, private and link-local addresses; set `server.allow_private_urls: true` to index pages on your own network. The Docker image runs as uid 10001: on Linux, `chown -R 10001:10001` the bind-mounted `documents` and `data` directories once, or keep the old behavior with `docker run --user 0`. `/metrics` now binds `server.host`.

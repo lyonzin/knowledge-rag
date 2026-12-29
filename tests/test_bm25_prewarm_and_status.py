@@ -98,6 +98,58 @@ def test_rebuild_publishes_partial_when_collection_shrank(isolated_orchestrator,
     assert orch._bm25_last_built_at is not None
 
 
+def _seed_rewritten_collection(orch):
+    """Three pages of chunks whose storage order is not their id order."""
+    _seed_chunks(orch, [(f"c{i:04d}", f"payload number{i}") for i in range(1200)])
+    removed = [f"c{i:04d}" for i in range(0, 1200, 7)]
+    orch.collection.delete(ids=removed)
+    _seed_chunks(orch, [(cid, f"rewritten {cid}") for cid in reversed(removed[:60])])
+
+
+def test_given_several_pages_when_rebuilding_then_no_read_skips_rows_by_offset(isolated_orchestrator):
+    """OFFSET re-reads every skipped row, so paging with it is quadratic."""
+    orch = isolated_orchestrator
+    _seed_rewritten_collection(orch)
+
+    with patch.object(orch.collection, "get", wraps=orch.collection.get) as spy:
+        orch._rebuild_bm25_from_collection()
+
+    reads = [call.kwargs for call in spy.call_args_list]
+    pages = [len(read["ids"]) for read in reads if read.get("ids")]
+    assert not [read for read in reads if "offset" in read]
+    assert len(pages) == 3 and max(pages) <= 500
+
+
+def test_given_rewritten_chunks_when_rebuilding_then_corpus_keeps_collection_order(isolated_orchestrator):
+    """Equal BM25 scores rank by corpus position, so the order is part of the result."""
+    orch = isolated_orchestrator
+    _seed_rewritten_collection(orch)
+
+    orch._rebuild_bm25_from_collection()
+
+    stored = orch.collection.get(include=["documents"])
+    assert list(zip(orch.bm25_index.corpus_ids, orch.bm25_index.corpus, strict=True)) == list(
+        zip(stored["ids"], stored["documents"], strict=True)
+    )
+
+
+def test_given_listed_chunks_unreadable_when_rebuilding_then_abandons_loudly(isolated_orchestrator, capsys):
+    """The ids were listed but their page reads empty while chunks remain."""
+    orch = isolated_orchestrator
+    _seed_chunks(orch, [("c1", "alpha payload"), ("c2", "beta payload")])
+    real_get = orch.collection.get
+
+    def unreadable_pages(**kwargs):
+        return {"ids": [], "documents": []} if "ids" in kwargs else real_get(**kwargs)
+
+    with patch.object(orch.collection, "get", side_effect=unreadable_pages):
+        orch._rebuild_bm25_from_collection()
+
+    assert "empty page at offset 0" in capsys.readouterr().err
+    assert orch._bm25_initialized is False
+    assert orch._bm25_last_error == "empty page at offset 0, expected≈2"
+
+
 def test_get_stats_exposes_bm25_status_on_empty(isolated_orchestrator):
     orch = isolated_orchestrator
     stats = orch.get_stats()
