@@ -61,7 +61,7 @@ gpu = [
     "nvidia-curand-cu12; sys_platform == 'win32' or sys_platform == 'linux'",
     "nvidia-nvjitlink-cu12; sys_platform == 'win32' or sys_platform == 'linux'",
 ]
-server = ["uvicorn>=0.20.0"]
+server = ["uvicorn>=0.58.0"]
 
 [project.urls]
 Homepage = "https://github.com/lyonzin/knowledge-rag"
